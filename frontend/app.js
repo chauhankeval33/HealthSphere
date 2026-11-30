@@ -1,4 +1,3 @@
-
 let editingNoteId = null;
 
 /* Patient Workspace — HealthSphere frontend. */
@@ -108,7 +107,9 @@ function mapBackendDocument(doc) {
   return {
     id: String(doc.id), name: fileName, type: documentType,
     ext: extension, date: doc.created_at ? doc.created_at.slice(0, 10) : '',
-    size: fileSize, mime_type: mimeType, file_size: sizeBytes
+    size: fileSize, mime_type: mimeType, file_size: sizeBytes,
+    indexing_status: doc.indexing_status || "unknown",
+    ready_for_chat: doc.ready_for_chat === true, can_retry: doc.can_retry === true
   };
 }
 
@@ -279,6 +280,56 @@ function home() {
 
 /* ---------- Detail ---------- */
 
+let readinessTimer = null;
+let readinessGeneration = 0;
+const retrying = new Set();
+const statusLabels = {indexed:'Ready for chat', pending:'Waiting to process', indexing:'Processing document…', failed:'Processing failed', recovery_required:'Interrupted — retry available', not_indexed:'Not indexed', unknown:'Status unavailable'};
+function statusMarkup(f) {
+  const state = f.ready_for_chat ? 'indexed' : (f.indexing_status === 'indexed' ? 'unknown' : f.indexing_status);
+  return `<span class="hs-status hs-${esc(state)}">${esc(statusLabels[state] || statusLabels.unknown)}</span>`;
+}
+function stopReadinessPolling() {
+  clearTimeout(readinessTimer);
+  readinessGeneration++;
+}
+function refreshFileUI(p) {
+  if (curr() !== p || !authToken) return;
+  if (p.tab === 'files' && $('#pane')) $('#pane').innerHTML = pane(p, src(p));
+  if (p.tab === 'ask' && $('.klist')) $('.klist').innerHTML = src(p).map(row).join('') || '<p class="mut">No files or notes yet.</p>';
+}
+function startReadinessPolling(p) {
+  stopReadinessPolling();
+  const generation = readinessGeneration, token = authToken;
+  const deadline = Date.now() + 15 * 60 * 1000;
+  const active = () => generation === readinessGeneration && token === authToken && curr() === p;
+  const tick = async () => {
+    if (!active()) return;
+    try {
+      const result = await apiRequest(`/api/patients/${encodeURIComponent(p.id)}/documents`, {signal: AbortSignal.timeout(20000)});
+      if (!active()) return;
+      p.files = (result.documents || []).map(mapBackendDocument);
+      refreshFileUI(p);
+    } catch (error) { if (!active()) return; }
+    if (active() && Date.now() < deadline && p.files.some(f => ['pending','indexing'].includes(f.indexing_status) || retrying.has(f.id))) readinessTimer = setTimeout(tick, 3000);
+  };
+  if (p.files.some(f => ['pending','indexing'].includes(f.indexing_status) || retrying.has(f.id))) readinessTimer = setTimeout(tick, 3000);
+}
+async function retryIndexing(p, id) {
+  if (retrying.has(id) || !p.files.find(f => f.id === id && f.can_retry)) return;
+  const token = authToken;
+  retrying.add(id); refreshFileUI(p); startReadinessPolling(p);
+  try {
+    await apiRequest(`/api/patients/${encodeURIComponent(p.id)}/documents/${encodeURIComponent(id)}/index`, {method:'POST'});
+    if (curr() === p && token === authToken) toast('Indexing completed');
+  } catch (error) { if (curr() === p && token === authToken) toast(error.message); }
+  finally {
+    retrying.delete(id);
+    if (curr() === p && token === authToken) {
+      try { const r = await apiRequest(`/api/patients/${encodeURIComponent(p.id)}/documents`); if (curr() === p && token === authToken) p.files = (r.documents || []).map(mapBackendDocument); } catch (_) {}
+      if (curr() === p && token === authToken) { refreshFileUI(p); startReadinessPolling(p); }
+    }
+  }
+}
 function detail(p) {
   const S = src(p);
   const tabs = [
@@ -313,11 +364,12 @@ function detail(p) {
     drawChat(p);
     restoreChatHistory(p);
   }
+  startReadinessPolling(p);
 }
 
 const row = s => `<button class="src" data-act="src" data-id="${esc(s.id)}" data-k="${esc(s.kind)}">
   <span class="bdg">${esc(s.kind)}</span>
-  <span class="sbody"><b>${esc(s.name)}</b><span>${esc(s.sub)} · ${fd(s.date)}</span></span>
+  <span class="sbody"><b>${esc(s.name)}</b><span>${esc(s.sub)} · ${fd(s.date)}</span>${s.kind !== "NOTE" ? statusMarkup(s) : ""}</span>
 </button>`;
 
 function pane(p, S) {
@@ -365,7 +417,8 @@ if (p.tab === 'ask') {
         <span class="bdg">${esc(f.ext)}</span>
         <b style="font-weight:500;overflow-wrap:anywhere">${esc(f.name)}</b>
         <span class="meta">${esc(f.type)} · ${fd(f.date)}</span>
-        <span class="meta">${esc(f.size)}</span>
+        <span class="meta">${esc(f.size)}</span>${statusMarkup(f)}
+        ${f.can_retry || retrying.has(f.id) ? `<button class="btn" data-act="retryindex" data-id="${esc(f.id)}" ${retrying.has(f.id) ? "disabled" : ""}>${retrying.has(f.id) ? "Retrying…" : "Retry indexing"}</button>` : ""}
         <button class="btn" data-act="analyze" data-id="${esc(f.id)}">Analyze</button>
         <button class="btn" data-act="history" data-id="${esc(f.id)}">History</button>
         <button class="btn" data-act="src" data-id="${esc(f.id)}" data-k="${esc(f.ext)}">Preview</button>
@@ -458,11 +511,16 @@ function findCitationSource(sources, sourceIndex, chunkIndex) {
 
 function renderChatAnswer(answer, sources) {
   const text = String(answer || "");
-  const citationPattern = /\[Source\s+(\d+)\s*,\s*chunk\s+(\d+)\]/gi;
+  const citationPattern = /\[(?:Source\s+\d+\s*,\s*chunk\s+\d+\s*)(?:;\s*Source\s+\d+\s*,\s*chunk\s+\d+\s*)*\]/gi;
   const citations = [];
 
   // Replace citations temporarily so Markdown cannot interpret them as links.
-  const markdown = text.replace(citationPattern, (original, source, chunk) => {
+  const markdown = text.replace(citationPattern, original => {
+    const seen = new Set();
+    return [...original.matchAll(/Source\s+(\d+)\s*,\s*chunk\s+(\d+)/gi)].map(([, source, chunk]) => {
+    const key = `${Number(source)}:${Number(chunk)}`;
+    if (seen.has(key)) return '';
+    seen.add(key);
     const sourceIndex = Number(source);
     const chunkIndex = Number(chunk);
     const found = findCitationSource(sources, sourceIndex, chunkIndex);
@@ -476,6 +534,7 @@ function renderChatAnswer(answer, sources) {
     });
 
     return token;
+    }).filter(Boolean).join(" ");
   });
 
   let html;
@@ -589,14 +648,14 @@ function drawChat(p) {
     return;
   }
 
-  m.innerHTML = p.chat.map(message => {
+  m.innerHTML = p.chat.map((message, messageIndex) => {
     if (message.typing) return '<div class="bub a dots"><span></span><span></span><span></span></div>';
 
     if (message.r === 'u') {
       return `<div class="bub u">${esc(message.t)}</div>`;
     }
 
-    return `<div class="bub a">
+    return `<div class="bub a" data-message-index="${messageIndex}">
       ${renderChatAnswer(message.t, message.sources)}
       ${renderChatSources(message.sources)}
     </div>`;
@@ -907,6 +966,14 @@ function analysisModalHeader(fileName, subtitle = '') {
     <p class="mut">${esc(fileName)}${subtitle ? ' · ' + esc(subtitle) : ''}</p></header>`;
 }
 
+function safeAnalysisMarkdown(value) {
+  const text = String(value || '');
+  return window.marked && window.DOMPurify ? window.DOMPurify.sanitize(window.marked.parse(text), {USE_PROFILES:{html:true}}) : esc(text);
+}
+function typesetAnalysis() {
+  const modal = $('.md');
+  if (modal && window.MathJax?.typesetPromise) window.MathJax.typesetPromise([modal]).catch(() => {});
+}
 function renderAnalysisResult(result, fileName) {
   const summary = result.document_summary || result.analysis_text || result.summary || 'The analysis endpoint did not return a summary.';
   const model = result.ai_model || result.model_name || 'Not provided';
@@ -915,7 +982,7 @@ function renderAnalysisResult(result, fileName) {
   return `${analysisModalHeader(fileName, 'Analysis result')}
     <div class="body" id="analysisContent">
       <div class="box" style="margin:0 0 16px"><h3 class="lbl">Document summary</h3>
-        <div style="white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65">${esc(summary)}</div></div>
+        <div class="answer-text">${safeAnalysisMarkdown(summary)}</div></div>
       <div class="box" style="margin:0 0 16px"><h3 class="lbl">AI model</h3><p>${esc(model)}</p></div>
       <div class="box" style="margin:0"><h3 class="lbl">Important disclaimer</h3>
         <p style="white-space:pre-wrap;line-height:1.6">${esc(disclaimer)}</p></div>
@@ -942,6 +1009,7 @@ async function analyzeDocument(p, documentId) {
     console.log('AI document analysis completed:', result);
     if (!$('#analysisContent')) return;
     layer().innerHTML = `<div class="ov" data-act="bg"><div class="md" role="dialog" aria-modal="true">${renderAnalysisResult(result, file.name)}</div></div>`;
+    typesetAnalysis();
     toast('Document analysis completed and saved');
   } catch (error) {
     console.error('AI document analysis failed:', error);
@@ -992,10 +1060,11 @@ async function loadDocumentAnalysisHistory(p, documentId) {
       ${analyses.map((item, index) => `<div class="box" style="margin:0 0 14px">
         <h3 class="lbl">Analysis ${analyses.length - index}</h3>
         <p class="meta" style="margin-bottom:12px">${esc(formatAnalysisDate(item.created_at))}</p>
-        <div style="white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65">${esc(item.analysis_text || 'No analysis text was saved.')}</div>
+        <div class="answer-text">${safeAnalysisMarkdown(item.analysis_text || 'No analysis text was saved.')}</div>
         <div class="sec">AI model</div><p>${esc(item.model_name || 'Not provided')}</p>
       </div>`).join('')}
       <p class="note">These are previously saved results. Opening this history does not run Gemini again.</p>`;
+    typesetAnalysis();
   } catch (error) {
     console.error('Unable to load analysis history:', error);
     const content = $('#analysisHistoryContent');
@@ -1117,6 +1186,8 @@ async function initializeApp() {
 }
 
 function logout() {
+  stopReadinessPolling();
+  P.splice(0, P.length);
   authToken = '';
   authUser = null;
   sessionStorage.removeItem('hs_access_token');
@@ -1136,6 +1207,7 @@ const curr = () => {
 let routeRequestId = 0;
 
 async function route() {
+  stopReadinessPolling();
   close();
   const currentRequest = ++routeRequestId;
 
@@ -1218,6 +1290,7 @@ document.addEventListener('click', e => {
 
     src: () => { if (p) preview(p, b.dataset.id, b.dataset.k); },
 
+    retryindex: () => { if (p) retryIndexing(p, b.dataset.id); },
     analyze: () => { if (p) analyzeDocument(p, b.dataset.id); },
 
     history: () => { if (p) loadDocumentAnalysisHistory(p, b.dataset.id); },
@@ -1242,10 +1315,7 @@ document.addEventListener('click', e => {
       const sourceIndex = Number(b.dataset.source);
       const chunkIndex = Number(b.dataset.chunk);
 
-      const message = p.chat.find(item =>
-        item.r === 'a' &&
-        findCitationSource(item.sources, sourceIndex, chunkIndex)
-      );
+      const message = p.chat[Number(b.closest('[data-message-index]')?.dataset.messageIndex)];
 
       if (!message) {
         toast('Citation details are unavailable in this conversation');
@@ -1470,11 +1540,14 @@ document.addEventListener('click', e => {
         return;
       }
 
+      b.disabled = true; b.textContent = "Uploading…";
+      const uploadToken = authToken;
       const uploadedFiles = [];
       const failedFiles = [];
       const documentType = $('#ut').value;
 
       for (const f of fs) {
+        if (authToken !== uploadToken || curr() !== p) break;
         try {
           const formData = new FormData();
           formData.append('file', f);
@@ -1483,19 +1556,14 @@ document.addEventListener('click', e => {
           });
           const doc = result.document;
 
-          uploadedFiles.push({
-            id: String(doc.id), name: doc.file_name, type: documentType,
-            ext: (f.name.split('.').pop() || 'FILE').toUpperCase().slice(0, 4),
-            date: new Date().toISOString().slice(0, 10),
-            size: f.size >= 1048576 ? (f.size / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(f.size / 1024)) + ' KB',
-            mime_type: doc.mime_type || f.type, file_size: f.size
-          });
+          uploadedFiles.push(mapBackendDocument({...doc, indexing_status: doc.indexing_status || (result.indexing_scheduled ? 'pending' : 'unknown'), can_retry: true}));
         } catch (error) {
           console.error(`Upload failed: ${f.name}`, error);
           failedFiles.push(f.name);
         }
       }
 
+      if (authToken !== uploadToken || curr() !== p) return;
       p.files = p.files || [];
       p.files.push(...uploadedFiles);
       if (uploadedFiles.length) p.upd = 'just now';
@@ -1503,7 +1571,7 @@ document.addEventListener('click', e => {
       detail(p);
 
       if (failedFiles.length === 0) {
-        toast(uploadedFiles.length + ' file(s) uploaded successfully');
+        toast(uploadedFiles.length + ' file(s) uploaded. Indexing status will update automatically.');
       } else {
         toast(uploadedFiles.length + ' uploaded, ' + failedFiles.length + ' failed. Check Console.');
       }

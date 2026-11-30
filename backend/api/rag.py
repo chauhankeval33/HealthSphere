@@ -12,6 +12,10 @@ from backend.services.rag_service import (
     index_patient_document,
 )
 
+from backend.services.document_readiness_service import (
+    get_document_readiness,
+)
+
 from backend.services.embedding_service import (
     embed_search_query,
 )
@@ -164,40 +168,24 @@ def get_index_status(
     client = context["client"]
 
     try:
-        document_response = (
-            client.table("healthsphere_documents")
-            .select("id, file_name")
-            .eq("id", str(document_id))
-            .eq("patient_id", str(patient_id))
-            .eq("owner_id", str(user.id))
-            .execute()
+        readiness = get_document_readiness(
+            client=client,
+            patient_id=str(patient_id),
+            document_id=str(document_id),
         )
 
-        if not document_response.data:
+        if readiness is None:
             raise HTTPException(
                 status_code=404,
                 detail="Document not found.",
             )
 
-        response = (
-            client.table("healthsphere_document_chunks")
-            .select("id", count="exact")
-            .eq("document_id", str(document_id))
-            .eq("patient_id", str(patient_id))
-            .eq("owner_id", str(user.id))
-            .execute()
-        )
-
-        total_chunks = response.count or 0
-
         return {
+            **readiness,
             "document_id": str(document_id),
-            "file_name": document_response.data[0]["file_name"],
-            "indexed": total_chunks > 0,
-            "total_chunks": total_chunks,
             "status": (
                 "indexed"
-                if total_chunks > 0
+                if readiness["indexed"]
                 else "not_indexed"
             ),
         }

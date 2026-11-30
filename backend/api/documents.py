@@ -1,3 +1,8 @@
+from fastapi import BackgroundTasks
+from backend.services.background_indexing_service import (
+    run_background_indexing,
+)
+
 
 import logging
 from uuid import UUID
@@ -14,6 +19,10 @@ from backend.dependencies import get_current_user
 
 from backend.services.document_service import (
     upload_patient_document,
+)
+
+from backend.services.document_readiness_service import (
+    list_document_readiness,
 )
 
 from backend.services.document_processor import (
@@ -44,42 +53,11 @@ IMAGE_MIME_TYPES = {
 }
 
 
-def mark_document_processing_status(
-    client,
-    document_id: str,
-    owner_id: str,
-    status: str,
-):
-    """
-    Safely update document processing status.
-    Logging prevents a secondary database failure
-    from hiding the original processing error.
-    """
-
-    try:
-        (
-            client.table("healthsphere_documents")
-            .update({
-                "processing_status": status
-            })
-            .eq("id", document_id)
-            .eq("owner_id", owner_id)
-            .execute()
-        )
-
-    except Exception:
-        logger.exception(
-            "Unable to update document processing status | "
-            "Document: %s | Status: %s",
-            document_id,
-            status,
-        )
-
-
 # STEP 22: Upload patient document
 @router.post("/{patient_id}/documents")
 async def upload_document(
     patient_id: UUID,
+    background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
     context=Depends(get_current_user),
 ):
@@ -132,9 +110,18 @@ async def upload_document(
             user.id,
         )
 
+        background_tasks.add_task(
+            run_background_indexing,
+            client=client,
+            user_id=str(user.id),
+            patient_id=str(patient_id),
+            document_id=str(document["id"]),
+        )
+
         return {
             "message": "Document uploaded successfully",
             "document": document,
+            "indexing_scheduled": True,
         }
 
     except HTTPException:
@@ -178,19 +165,10 @@ def list_patient_documents(
                 detail="Patient not found",
             )
 
-        response = (
-            client.table("healthsphere_documents")
-            .select(
-                "id, patient_id, file_name, mime_type, "
-                "file_size, processing_status, created_at"
-            )
-            .eq("patient_id", str(patient_id))
-            .eq("owner_id", str(user.id))
-            .order("created_at", desc=True)
-            .execute()
+        documents = list_document_readiness(
+            client=client,
+            patient_id=str(patient_id),
         )
-
-        documents = response.data or []
 
         return {
             "patient_id": str(patient_id),
@@ -403,12 +381,8 @@ def process_patient_document(
 
         document = response.data[0]
 
-        mark_document_processing_status(
-            client,
-            str(document_id),
-            str(user.id),
-            "processing",
-        )
+        # Standalone extraction must not modify indexing state.
+        # The indexing service owns processing_status.
 
         file_content = client.storage.from_(
             BUCKET_NAME
@@ -430,13 +404,6 @@ def process_patient_document(
                 "Unsupported document type"
             )
 
-        mark_document_processing_status(
-            client,
-            str(document_id),
-            str(user.id),
-            "completed",
-        )
-
         logger.info(
             "Patient document processed | "
             "Document: %s | Owner: %s",
@@ -455,13 +422,6 @@ def process_patient_document(
         raise
 
     except ValueError:
-        mark_document_processing_status(
-            client,
-            str(document_id),
-            str(user.id),
-            "failed",
-        )
-
         logger.exception(
             "Document processing validation failed | "
             "Document: %s | Owner: %s",
@@ -475,13 +435,6 @@ def process_patient_document(
         )
 
     except Exception:
-        mark_document_processing_status(
-            client,
-            str(document_id),
-            str(user.id),
-            "failed",
-        )
-
         logger.exception(
             "Patient document processing failed | "
             "Document: %s | Owner: %s",

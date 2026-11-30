@@ -56,7 +56,18 @@ MEDICAL_TERMS = {
 def _get_gemini_status_code(exc: Exception):
     """Extract the HTTP status code from a Gemini SDK exception."""
 
-    return getattr(exc, "status_code", None)
+    for attribute in ("code", "status_code"):
+        value = getattr(exc, attribute, None)
+
+        try:
+            status_code = int(value)
+        except (TypeError, ValueError):
+            continue
+
+        if 100 <= status_code <= 599:
+            return status_code
+
+    return None
 
 
 def _is_retryable_gemini_error(exc: Exception) -> bool:
@@ -472,18 +483,22 @@ def answer_patient_question(
 
     if document_ids:
         try:
-            document_response = (
-                client.table("healthsphere_documents")
-                .select("id, file_name")
-                .eq("owner_id", user_id)
-                .eq("patient_id", patient_id)
-                .in_("id", document_ids)
-                .execute()
+            from backend.services.document_readiness_service import (
+                list_document_readiness,
             )
+
+            ready_documents = list_document_readiness(
+                client=client,
+                patient_id=patient_id,
+            )
+
+            selected_document_ids = set(document_ids)
 
             document_names = {
                 str(document["id"]): document["file_name"]
-                for document in (document_response.data or [])
+                for document in ready_documents
+                if document["ready_for_chat"] is True
+                and str(document["id"]) in selected_document_ids
             }
 
         except Exception:

@@ -49,6 +49,17 @@ GEMINI_EMBEDDING_DIMENSION = int(
 )
 
 
+# Document indexing configuration
+INDEXING_CLAIM_TIMEOUT_SECONDS = int(
+    os.getenv("INDEXING_CLAIM_TIMEOUT_SECONDS", "900")
+)
+
+if INDEXING_CLAIM_TIMEOUT_SECONDS <= 0:
+    raise RuntimeError(
+        "INDEXING_CLAIM_TIMEOUT_SECONDS must be greater than zero"
+    )
+
+
 # Frontend configuration
 FRONTEND_ORIGIN = os.getenv(
     "FRONTEND_ORIGIN",
