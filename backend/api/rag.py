@@ -1,4 +1,4 @@
-
+from backend.services.patient_identity_service import filter_patient_chunks
 import logging
 from typing import Literal
 from uuid import UUID, uuid4
@@ -22,6 +22,9 @@ from backend.services.embedding_service import (
 
 from backend.services.chat_service import (
     answer_patient_question,
+    _rank_chunks,
+    MAX_CANDIDATE_COUNT,
+    _get_gemini_status_code,
 )
 
 
@@ -47,11 +50,7 @@ def _get_gemini_http_error(exc: Exception):
     Uses the status_code exposed by google.genai API errors.
     """
 
-    status_code = getattr(
-        exc,
-        "status_code",
-        None,
-    )
+    status_code = _get_gemini_status_code(exc)
 
     if status_code == 429:
         return HTTPException(
@@ -243,17 +242,19 @@ def search_patient_documents(
             {
                 "query_embedding": query_embedding,
                 "match_patient_id": str(patient_id),
-                "match_count": data.match_count,
+                "match_count": MAX_CANDIDATE_COUNT,
             },
         ).execute()
 
-        results = response.data or []
+        eligible, identity_warnings = filter_patient_chunks(client, str(user.id), str(patient_id), response.data or [])
+        results = _rank_chunks(eligible, data.question, max_chunks=data.match_count)
 
         return {
             "patient_id": str(patient_id),
             "question": data.question,
             "total_results": len(results),
             "results": results,
+            "identity_warnings": identity_warnings,
         }
 
     except HTTPException:
@@ -418,6 +419,7 @@ def chat_with_patient_documents(
             "conversation_id": conversation_id,
             "question": data.question,
             "answer": result["answer"],
+            "identity_warnings": result.get("identity_warnings", []),
             "sources": result.get("sources", []),
             "history_messages_used": len(
                 conversation_history

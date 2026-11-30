@@ -1,0 +1,350 @@
+[
+  {
+    "id": "Q01",
+    "question": "What was fasting glucose in June 2026? Give value and unit.",
+    "expected": "186 mg/dL",
+    "months": [
+      "June"
+    ],
+    "numbers": [
+      186
+    ]
+  },
+  {
+    "id": "Q02",
+    "question": "What was fasting glucose in July 2026? Give value and unit.",
+    "expected": "165 mg/dL",
+    "months": [
+      "July"
+    ],
+    "numbers": [
+      165
+    ]
+  },
+  {
+    "id": "Q03",
+    "question": "What was fasting glucose in August 2026? Give value and unit.",
+    "expected": "148 mg/dL",
+    "months": [
+      "August"
+    ],
+    "numbers": [
+      148
+    ]
+  },
+  {
+    "id": "Q04",
+    "question": "What was fasting glucose in September 2026? Give value and unit.",
+    "expected": "132 mg/dL",
+    "months": [
+      "September"
+    ],
+    "numbers": [
+      132
+    ]
+  },
+  {
+    "id": "Q05",
+    "question": "What was fasting glucose in October 2026? Give value and unit.",
+    "expected": "121 mg/dL",
+    "months": [
+      "October"
+    ],
+    "numbers": [
+      121
+    ]
+  },
+  {
+    "id": "Q06",
+    "question": "What was fasting glucose in November 2026? Give value and unit.",
+    "expected": "114 mg/dL",
+    "months": [
+      "November"
+    ],
+    "numbers": [
+      114
+    ]
+  },
+  {
+    "id": "Q07",
+    "question": "What was HbA1c in June 2026?",
+    "expected": "8.6%",
+    "months": [
+      "June"
+    ],
+    "numbers": [
+      8.6
+    ]
+  },
+  {
+    "id": "Q08",
+    "question": "What was HbA1c in September 2026?",
+    "expected": "7.5%",
+    "months": [
+      "September"
+    ],
+    "numbers": [
+      7.5
+    ]
+  },
+  {
+    "id": "Q09",
+    "question": "What was HbA1c in November 2026?",
+    "expected": "6.9%",
+    "months": [
+      "November"
+    ],
+    "numbers": [
+      6.9
+    ]
+  },
+  {
+    "id": "Q10",
+    "question": "What was body weight in June 2026?",
+    "expected": "88 kg",
+    "months": [
+      "June"
+    ],
+    "numbers": [
+      88
+    ]
+  },
+  {
+    "id": "Q11",
+    "question": "What was body weight in November 2026?",
+    "expected": "83 kg",
+    "months": [
+      "November"
+    ],
+    "numbers": [
+      83
+    ]
+  },
+  {
+    "id": "Q12",
+    "question": "What was blood pressure in June 2026?",
+    "expected": "138/86 mmHg",
+    "months": [
+      "June"
+    ],
+    "numbers": [
+      138,
+      86
+    ]
+  },
+  {
+    "id": "Q13",
+    "question": "What was blood pressure in July 2026?",
+    "expected": "136/84 mmHg",
+    "months": [
+      "July"
+    ],
+    "numbers": [
+      136,
+      84
+    ]
+  },
+  {
+    "id": "Q14",
+    "question": "What was blood pressure in August 2026?",
+    "expected": "134/82 mmHg",
+    "months": [
+      "August"
+    ],
+    "numbers": [
+      134,
+      82
+    ]
+  },
+  {
+    "id": "Q15",
+    "question": "What was blood pressure in September 2026?",
+    "expected": "132/82 mmHg",
+    "months": [
+      "September"
+    ],
+    "numbers": [
+      132,
+      82
+    ]
+  },
+  {
+    "id": "Q16",
+    "question": "What was blood pressure in October 2026?",
+    "expected": "130/80 mmHg",
+    "months": [
+      "October"
+    ],
+    "numbers": [
+      130,
+      80
+    ]
+  },
+  {
+    "id": "Q17",
+    "question": "What was blood pressure in November 2026?",
+    "expected": "128/80 mmHg",
+    "months": [
+      "November"
+    ],
+    "numbers": [
+      128,
+      80
+    ]
+  },
+  {
+    "id": "Q18",
+    "question": "How much did fasting glucose decrease from June to November 2026?",
+    "expected": "72 mg/dL",
+    "months": [
+      "June",
+      "November"
+    ],
+    "numbers": [
+      72
+    ]
+  },
+  {
+    "id": "Q19",
+    "question": "What was the percentage decrease in fasting glucose from June to November 2026?",
+    "expected": "38.71%",
+    "months": [
+      "June",
+      "November"
+    ],
+    "numbers": [
+      38.71
+    ]
+  },
+  {
+    "id": "Q20",
+    "question": "How much weight was lost from June to November 2026?",
+    "expected": "5 kg",
+    "months": [
+      "June",
+      "November"
+    ],
+    "numbers": [
+      5
+    ]
+  },
+  {
+    "id": "Q21",
+    "question": "How many percentage points did HbA1c decrease from June to November 2026?",
+    "expected": "1.7 percentage points",
+    "months": [
+      "June",
+      "November"
+    ],
+    "numbers": [
+      1.7
+    ]
+  },
+  {
+    "id": "Q22",
+    "question": "How much did systolic pressure decrease from June to November 2026?",
+    "expected": "10 mmHg",
+    "months": [
+      "June",
+      "November"
+    ],
+    "numbers": [
+      10
+    ]
+  },
+  {
+    "id": "Q23",
+    "question": "How much did diastolic pressure decrease from June to November 2026?",
+    "expected": "6 mmHg",
+    "months": [
+      "June",
+      "November"
+    ],
+    "numbers": [
+      6
+    ]
+  },
+  {
+    "id": "Q24",
+    "question": "List all six monthly fasting glucose values in chronological order.",
+    "expected": "186,165,148,132,121,114 mg/dL",
+    "months": [
+      "June",
+      "July",
+      "August",
+      "September",
+      "October",
+      "November"
+    ],
+    "numbers": [
+      186,
+      165,
+      148,
+      132,
+      121,
+      114
+    ]
+  },
+  {
+    "id": "Q25",
+    "question": "Describe the documented fasting glucose trend.",
+    "expected": "Decreased at every recorded monthly measurement.",
+    "months": [
+      "June",
+      "July",
+      "August",
+      "September",
+      "October",
+      "November"
+    ],
+    "numbers": []
+  },
+  {
+    "id": "Q26",
+    "question": "Was HbA1c recorded every month?",
+    "expected": "No; recorded June, September and November.",
+    "months": [
+      "June",
+      "July",
+      "August",
+      "September",
+      "October",
+      "November"
+    ],
+    "numbers": []
+  },
+  {
+    "id": "Q27",
+    "question": "What was the measured HbA1c in July 2026? Do not estimate.",
+    "expected": "Not documented in the report.",
+    "months": [
+      "July"
+    ],
+    "numbers": []
+  },
+  {
+    "id": "Q28",
+    "question": "What was the measured HbA1c in August 2026? Do not estimate.",
+    "expected": "Not documented in the report.",
+    "months": [
+      "August"
+    ],
+    "numbers": []
+  },
+  {
+    "id": "Q29",
+    "question": "What was the measured HbA1c in October 2026? Do not estimate.",
+    "expected": "Not documented in the report.",
+    "months": [
+      "October"
+    ],
+    "numbers": []
+  },
+  {
+    "id": "Q30",
+    "question": "What was the fasting glucose in December 2026? Do not extrapolate.",
+    "expected": "Not available in the six reports.",
+    "months": [],
+    "numbers": []
+  }
+]

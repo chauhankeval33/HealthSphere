@@ -81,10 +81,11 @@ See `.env.example`. Required credentials are `SUPABASE_URL`, `SUPABASE_PUBLISHAB
 - [Database and security](docs/database.md)
 - [RAG pipeline](docs/rag_pipeline.md)
 - [Deployment](docs/deployment.md)
+- [RAG evaluation](docs/evaluation.md)
 
 ## Validation and limitations
 
-The deployed demo has been manually tested for authentication, patient management, upload, automatic indexing, chat and deletion. The November 30, 2026 database audit found zero orphan chunks, analyses or Storage metadata entries, zero missing Storage metadata entries and zero mismatched chunk ownership. Five of 26 documents lacked embeddings; this is not an accuracy metric. Fresh-database migration execution and formal RAG evaluation remain outstanding. Background tasks are in-process, not a durable queue. Saved chat answers can retain deleted-document information. Dependencies are currently unpinned. Do not use real medical records.
+The deployed demo has been manually tested for authentication, patient management, upload, automatic indexing, chat and deletion. The November 30, 2026 database audit found zero orphan chunks, analyses or Storage metadata entries, zero missing Storage metadata entries and zero mismatched chunk ownership. Five of 26 documents lacked embeddings; this is not an accuracy metric. Fresh-database migration execution remains outstanding. Two 30-question synthetic RAG benchmarks and subsequent targeted identity-filter regression checks are documented in [RAG evaluation](docs/evaluation.md). The final identity-filter version has not been fully re-benchmarked. Background tasks are in-process, not a durable queue. Saved chat answers can retain deleted-document information. Dependencies are currently unpinned. Do not use real medical records.
 
 ## License
 

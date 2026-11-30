@@ -1,4 +1,7 @@
+from backend.services.patient_identity_service import filter_patient_chunks
 import logging
+import calendar
+from datetime import date
 import re
 import time
 
@@ -14,12 +17,12 @@ logger = logging.getLogger(__name__)
 MAX_HISTORY_MESSAGES = 10
 MAX_SEARCH_HISTORY_MESSAGES = 4
 MAX_HISTORY_MESSAGE_LENGTH = 3000
-MAX_DOCUMENT_CONTEXT_LENGTH = 15000
+MAX_DOCUMENT_CONTEXT_LENGTH = 20000
 MAX_VISIT_NOTE_CONTEXT_LENGTH = 30000
 
-DEFAULT_CANDIDATE_COUNT = 12
+DEFAULT_CANDIDATE_COUNT = 20
 MAX_CANDIDATE_COUNT = 20
-MAX_SELECTED_CHUNKS = 6
+MAX_SELECTED_CHUNKS = 10
 
 # Gemini retry configuration.
 MAX_GEMINI_RETRIES = 2
@@ -32,6 +35,10 @@ RETRYABLE_GEMINI_STATUS_CODES = {
 }
 
 MEDICAL_TERMS = {
+    "GLUCOSE": ["fasting glucose", "fasting plasma glucose", "blood glucose", "blood sugar", "glucose"],
+    "HBA1C": ["HbA1c", "A1c", "glycated hemoglobin"],
+    "BP": ["blood pressure", "systolic", "diastolic", "BP"],
+    "WEIGHT": ["weight", "body weight"],
     "ALT": ["ALT", "SGPT", "alanine aminotransferase"],
     "AST": ["AST", "SGOT", "aspartate aminotransferase"],
     "ALP": ["ALP", "alkaline phosphatase"],
@@ -205,62 +212,75 @@ def _chunk_keyword_score(
 # DOCUMENT CHUNK RANKING
 # ============================================================
 
-def _rank_chunks(
-    chunks: list,
-    question: str,
-    max_chunks: int = MAX_SELECTED_CHUNKS,
-) -> list:
-    medical_terms = _extract_medical_terms(question)
-    ranked_chunks = []
+def _requested_months(question):
+    names = {name.lower(): i for i, name in enumerate(calendar.month_name) if i}
+    pattern = r"\b(" + "|".join(names) + r")\b(?:\s+(20\d{2}))?"
+    matches = list(re.finditer(pattern, question.lower()))
+    years = set(re.findall(r"\b20\d{2}\b", question))
+    default_year = int(next(iter(years))) if len(years) == 1 else None
+    targets = [(int(m.group(2)) if m.group(2) else default_year,
+                names[m.group(1)]) for m in matches]
+    if len(targets) == 2 and re.search(r"\b(all|monthly|each month|trend|history|chronological)\b", question.lower()):
+        (y1, m1), (y2, m2) = targets
+        if y1 == y2 and m1 <= m2:
+            targets = [(y1, m) for m in range(m1, m2 + 1)]
+    return list(dict.fromkeys(targets))
 
-    for original_index, chunk in enumerate(chunks):
-        content = chunk.get("content", "")
 
+def _evidence_months(content):
+    found = set()
+    # Prefer explicitly labelled report/visit dates, not birth dates.
+    for m in re.finditer(r"(?im)\b(?:visit|report|collection|test|sample)\s+date\s*[:=]\s*(20\d{2})-(\d{2})-(\d{2})", content):
+        try:
+            d = date(*map(int, m.groups()))
+            found.add((d.year, d.month))
+        except ValueError:
+            continue
+    return found
+
+
+def _rank_chunks(chunks, question, max_chunks=MAX_SELECTED_CHUNKS):
+    terms = _extract_medical_terms(question)
+    targets = _requested_months(question)
+    ranked = []
+    for i, chunk in enumerate(chunks):
+        content = chunk.get("content") or ""
+        if not content.strip():
+            continue
         try:
             similarity = float(chunk.get("similarity") or 0)
         except (TypeError, ValueError):
             similarity = 0.0
-
-        keyword_score = _chunk_keyword_score(
-            content,
-            medical_terms,
-        )
-
-        relevance_score = (
-            similarity + min(keyword_score * 0.025, 0.15)
-        )
-
-        ranked_chunks.append({
-            "chunk": chunk,
-            "score": relevance_score,
-            "similarity": similarity,
-            "keyword_score": keyword_score,
-            "original_index": original_index,
-        })
-
-    ranked_chunks.sort(
-        key=lambda item: (
-            item["score"],
-            item["similarity"],
-            -item["original_index"],
-        ),
-        reverse=True,
-    )
-
-    if medical_terms:
-        matching_chunks = [
-            item
-            for item in ranked_chunks
-            if item["keyword_score"] > 0
-        ]
-
-        if matching_chunks:
-            ranked_chunks = matching_chunks
-
-    return [
-        item["chunk"]
-        for item in ranked_chunks[:max_chunks]
-    ]
+        keyword = _chunk_keyword_score(content, terms)
+        dates = _evidence_months(content)
+        covered = {t for t in targets if any(m == t[1] and (t[0] is None or y == t[0]) for y, m in dates)}
+        score = similarity + min(keyword * .025, .15) + (.25 if covered else 0)
+        ranked.append((score, -i, chunk, covered))
+    ranked.sort(key=lambda r: (r[0], r[1]), reverse=True)
+    unique = []
+    seen = set()
+    for item in ranked:
+        # Preserve punctuation and numeric differences; normalize whitespace only.
+        key = " ".join(item[2]["content"].split())
+        if key not in seen:
+            seen.add(key)
+            unique.append(item)
+    selected = []
+    used = set()
+    for target in targets:
+        for i, item in enumerate(unique):
+            if target in item[3]:
+                if i not in used:
+                    selected.append(item[2]); used.add(i)
+                break
+        if len(selected) >= max_chunks:
+            return selected
+    for i, item in enumerate(unique):
+        if i not in used:
+            selected.append(item[2])
+        if len(selected) >= max_chunks:
+            break
+    return selected[:max_chunks]
 
 
 # ============================================================
@@ -303,7 +323,7 @@ def answer_patient_question(
     ]:
         role = message.get("role", "")
 
-        if role not in {"user", "assistant"}:
+        if role != "user":
             continue
 
         content = message.get("content", "").strip()
@@ -360,6 +380,7 @@ def answer_patient_question(
     # --------------------------------------------------------
 
     candidate_chunks = []
+    identity_warnings = []
 
     try:
         query_embedding = embed_search_query(
@@ -402,72 +423,10 @@ def answer_patient_question(
     # 4. VERIFY AND FETCH EXACT DOCUMENT CHUNKS
     # --------------------------------------------------------
 
-    verified_chunks = []
-
-    if candidate_chunks:
-        ranked_chunks = _rank_chunks(
-            candidate_chunks,
-            contextual_question,
-            max_chunks=MAX_SELECTED_CHUNKS,
-        )
-
-        candidate_by_id = {
-            str(chunk["id"]): chunk
-            for chunk in ranked_chunks
-            if chunk.get("id")
-        }
-
-        chunk_ids = list(candidate_by_id.keys())
-
-        if chunk_ids:
-            try:
-                chunk_response = (
-                    client.table("healthsphere_document_chunks")
-                    .select(
-                        "id, document_id, chunk_index, content"
-                    )
-                    .eq("owner_id", user_id)
-                    .eq("patient_id", patient_id)
-                    .in_("id", chunk_ids)
-                    .execute()
-                )
-
-                verified_chunk_records = (
-                    chunk_response.data or []
-                )
-
-                verified_chunks_by_id = {
-                    str(chunk["id"]): chunk
-                    for chunk in verified_chunk_records
-                    if chunk.get("id")
-                }
-
-                # Preserve relevance order from vector search.
-                for chunk_id, candidate in candidate_by_id.items():
-                    actual_chunk = verified_chunks_by_id.get(
-                        chunk_id
-                    )
-
-                    if not actual_chunk:
-                        continue
-
-                    if (
-                        str(actual_chunk.get("document_id"))
-                        != str(candidate.get("document_id"))
-                    ):
-                        continue
-
-                    verified_chunks.append({
-                        **actual_chunk,
-                        "similarity": candidate.get("similarity"),
-                    })
-
-            except Exception:
-                logger.exception(
-                    "Unable to verify retrieved document chunks "
-                    "for patient %s.",
-                    patient_id,
-                )
+    candidate_chunks, identity_warnings = filter_patient_chunks(
+        client, user_id, patient_id, candidate_chunks
+    )
+    verified_chunks = candidate_chunks
 
     # --------------------------------------------------------
     # 5. VERIFY SOURCE DOCUMENTS
@@ -510,6 +469,13 @@ def answer_patient_question(
     # --------------------------------------------------------
     # 6. BUILD DOCUMENT CONTEXT AND SOURCE METADATA
     # --------------------------------------------------------
+
+    verified_chunks = _rank_chunks(
+        [chunk for chunk in verified_chunks
+         if str(chunk.get("document_id")) in document_names],
+        question,
+        max_chunks=MAX_SELECTED_CHUNKS,
+    )
 
     context_parts = []
     sources = []
@@ -756,9 +722,10 @@ def answer_patient_question(
                 "I couldn't find any available indexed document "
                 "content or visit notes for this patient. Upload and "
                 "process a relevant document, or add a visit note, "
-                "then try again."
+                "then try again. Reports with conflicting or unverifiable identity are excluded."
             ),
             "sources": [],
+            "identity_warnings": identity_warnings,
         }
 
     logger.info(
@@ -781,7 +748,7 @@ def answer_patient_question(
     for message in conversation_history:
         role = message.get("role", "")
 
-        if role not in {"user", "assistant"}:
+        if role != "user":
             continue
 
         content = message.get("content", "").strip()
@@ -889,6 +856,13 @@ ANSWER QUALITY:
 36. If a user describes potentially life-threatening symptoms,
     advise seeking emergency medical care immediately.
 37. Keep answers clear, concise, and appropriately cautious.
+38. Never combine measurements from different named people in a
+    calculation or trend. If identity is ambiguous, separate the
+    records and request clarification rather than assuming a match.
+39. For comparisons, cite both endpoints, show the calculation and
+    distinguish percentage points from relative percentage change.
+40. Distinguish an explicitly untested measurement from a report
+    that was not retrieved. Do not imply complete historical coverage.
 """
 
     # --------------------------------------------------------
@@ -962,7 +936,11 @@ Provide a clear and concise response.
     # 13. RETURN ANSWER AND SOURCE METADATA
     # --------------------------------------------------------
 
+    if identity_warnings:
+        answer += "\n\nRecord identity notice: Some retrieved reports were excluded or only partially verified. Check patient details against the original records."
+
     return {
         "answer": answer,
         "sources": sources,
+        "identity_warnings": identity_warnings,
     }
