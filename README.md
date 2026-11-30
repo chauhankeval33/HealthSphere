@@ -1,100 +1,91 @@
-# HealthSphere ? Medical Document AI Assistant
+# HealthSphere | Medical Document AI Assistant
 
-HealthSphere is an AI-powered medical document management and question-answering application.
+A deployed educational healthcare document workspace combining patient management, OCR, Google Gemini and retrieval-augmented generation (RAG).
 
-> Disclaimer: This is an educational software project, not a medical diagnostic system. AI-generated content must not replace professional medical advice. Use fictional data for demonstrations and testing.
+[Live demo](https://healthsphere-frontend.vercel.app) | [Interactive API documentation](https://healthsphere-api-7l31.onrender.com/docs)
+
+> Use fictional patient data only. This project is not a diagnostic system, clinically validated product, or substitute for professional medical advice.
 
 ## Features
 
-- Supabase authentication
-- Patient record management
-- Medical document upload and management
-- PDF text extraction with OCR fallback
-- Image OCR using Tesseract
-- AI-assisted document analysis using Google Gemini
-- Document indexing and retrieval-augmented generation (RAG)
-- Conversation-aware question answering
-- Source references for retrieved content
-- Visit notes management
-
-## Technology Stack
-
-| Component | Technology |
-|---|---|
-| Backend | Python, FastAPI |
-| Frontend | HTML, CSS, JavaScript |
-| Database and authentication | Supabase |
-| AI integration | Google Gemini |
-| PDF processing | pypdf, pypdfium2 |
-| Image processing | Pillow |
-| OCR | Tesseract, pytesseract |
-| Deployment | Docker, Render, Netlify |
+- Supabase authentication and patient-specific access control.
+- Patient profiles and visit notes with create, read, update and delete operations.
+- Private PDF/image upload, preview, analysis and deletion (up to 10 MB).
+- Native PDF extraction and Tesseract OCR fallback.
+- Automatic background indexing, readiness indicators and retry support.
+- Conversation-aware RAG with document/chunk citations and visit-note context.
+- Persistent chat and analysis history.
 
 ## Architecture
 
-Browser -> HTML/CSS/JavaScript -> FastAPI Backend
+```mermaid
+flowchart TD
+    U[Browser / Vercel] -->|HTTPS REST + JWT| A[FastAPI / Render]
+    A --> S[Supabase Auth]
+    A --> D[PostgreSQL + pgvector + RLS]
+    A --> B[Private Storage]
+    A --> O[PDF extraction / OCR]
+    O --> E[Chunking / Gemini embeddings]
+    E --> D
+    A --> G[Gemini generation]
+    D --> A
+```
 
-The backend integrates with Supabase, Google Gemini, PDF processing, OCR, and document retrieval services.
+## Technology stack
 
-## Project Structure
+| Layer | Technology |
+|---|---|
+| Frontend | HTML, CSS, JavaScript |
+| API | Python, FastAPI, Uvicorn |
+| Database | Supabase PostgreSQL, pgvector |
+| Authentication / files | Supabase Auth, private Storage |
+| AI | Google Gemini generation and 768-dimensional embeddings |
+| Extraction | pypdf, pypdfium2, Pillow, Tesseract, pytesseract |
+| Hosting | Vercel, Render, Docker |
 
-- ackend/api/ ? API routes
-- ackend/database/ ? Database client
-- ackend/schemas/ ? Data schemas
-- ackend/services/ ? AI, OCR, embedding and RAG services
-- rontend/ ? Static web application
-- 	ests/ ? Tests
+## Local setup (Windows PowerShell)
 
-## Local Setup
+```powershell
+git clone https://github.com/chauhankeval33/HealthSphere.git
+cd HealthSphere
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+Copy-Item .env.example .env
+```
 
-1. Clone the repository.
-2. Create and activate a Python virtual environment.
-3. Install dependencies:
+Use a fresh Supabase project and follow [database setup](supabase/README.md). Never apply the baseline migrations to an existing populated deployment. Install Tesseract with English language data and make its executable available on PATH. Fill in `.env` privately; set `FRONTEND_ORIGIN=http://127.0.0.1:5501` for the following commands.
 
-   pip install -r requirements.txt
+Backend terminal (activated environment):
 
-4. Create .env using .env.example as a template.
-5. Install the native Tesseract OCR executable.
-6. Start the backend:
+```powershell
+python -m uvicorn backend.main:app --reload
+```
 
-   uvicorn backend.main:app --reload
+Frontend terminal (repository root):
 
-7. Serve the frontend from the rontend directory:
+```powershell
+python -m http.server 5501 --bind 127.0.0.1 --directory frontend
+```
 
-   python -m http.server 5500
+Open http://127.0.0.1:5501/index.html. Local Swagger: http://127.0.0.1:8000/docs.
 
-Backend: http://127.0.0.1:8000
+## Configuration
 
-API documentation: http://127.0.0.1:8000/docs
+See `.env.example`. Required credentials are `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and `GEMINI_API_KEY`. Model settings are `GEMINI_MODEL`, `GEMINI_EMBEDDING_MODEL`, `GEMINI_EMBEDDING_DIMENSION`; keep the embedding dimension aligned with the database (768). `FRONTEND_ORIGIN` must match the browser origin. Never commit `.env`.
 
-Frontend: http://localhost:5500
+## Documentation
 
-## Environment Variables
+- [Architecture](docs/architecture.md)
+- [API reference](docs/api_reference.md)
+- [Database and security](docs/database.md)
+- [RAG pipeline](docs/rag_pipeline.md)
+- [Deployment](docs/deployment.md)
 
-Configure Supabase and Gemini credentials in .env. Never commit secrets or API keys.
+## Validation and limitations
 
-## Deployment
-
-Planned deployment:
-
-- Backend: Render using Dockerfile
-- Frontend: Netlify
-- Database and authentication: Supabase
-- AI: Google Gemini
-
-Production environment variables and frontend API URL must be configured in the hosting dashboards.
-
-## Security and Privacy
-
-- Never publish .env or API credentials.
-- Do not publish real patient records.
-- Use fictional data for demonstrations.
-- Medical documents must be treated as sensitive information.
-
-## Project Status
-
-Deployment preparation in progress.
+The deployed demo has been manually tested for authentication, patient management, upload, automatic indexing, chat and deletion. The November 30, 2026 database audit found zero orphan chunks, analyses or Storage metadata entries, zero missing Storage metadata entries and zero mismatched chunk ownership. Five of 26 documents lacked embeddings; this is not an accuracy metric. Fresh-database migration execution and formal RAG evaluation remain outstanding. Background tasks are in-process, not a durable queue. Saved chat answers can retain deleted-document information. Dependencies are currently unpinned. Do not use real medical records.
 
 ## License
 
-No license has been assigned yet. All rights reserved unless a license is added.
+No license assigned; all rights reserved unless a license is added.
