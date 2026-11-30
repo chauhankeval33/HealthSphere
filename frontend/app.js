@@ -330,6 +330,79 @@ async function retryIndexing(p, id) {
     }
   }
 }
+
+const deletingDocuments = new Set();
+
+async function deleteDocument(patient, documentId) {
+  if (!patient || !authToken) return;
+
+  const file = patient.files.find(f => f.id === documentId);
+
+  if (!file || deletingDocuments.has(documentId)) return;
+
+  if (['pending', 'indexing'].includes(file.indexing_status) ||
+      retrying.has(documentId)) {
+    toast('Wait until document processing finishes');
+    return;
+  }
+
+  const confirmed = window.confirm(
+    'Permanently delete this document?\\n\\n' +
+    file.name +
+    '\\n\\nPreviously saved chat answers may still contain information from this document.' +
+    '\\n\\nThis action cannot be undone.'
+  );
+
+  if (!confirmed) return;
+
+  const token = authToken;
+  deletingDocuments.add(documentId);
+  stopReadinessPolling();
+
+  try {
+    await apiRequest(
+      `/api/patients/${encodeURIComponent(patient.id)}/documents/${encodeURIComponent(documentId)}`,
+      { method: 'DELETE' }
+    );
+
+    if (token !== authToken || curr() !== patient) return;
+
+    patient.files = patient.files.filter(f => f.id !== documentId);
+
+    detail(patient);
+    toast('Document deleted successfully');
+
+  } catch (error) {
+    if (token === authToken && curr() === patient) {
+      toast(error.message || 'Unable to delete document');
+    }
+  } finally {
+    deletingDocuments.delete(documentId);
+
+    if (token === authToken && curr() === patient) {
+      startReadinessPolling(patient);
+    }
+  }
+}
+
+document.addEventListener('click', event => {
+  const button = event.target.closest('[data-act="deletedocument"]');
+
+  if (!button || button.disabled) return;
+
+  event.preventDefault();
+  event.stopImmediatePropagation();
+
+  const patient = curr();
+  if (!patient) return;
+
+  button.disabled = true;
+
+  deleteDocument(patient, button.dataset.id).finally(() => {
+    if (button.isConnected) button.disabled = false;
+  });
+}, true);
+
 function detail(p) {
   const S = src(p);
   const tabs = [
@@ -422,6 +495,12 @@ if (p.tab === 'ask') {
         <button class="btn" data-act="analyze" data-id="${esc(f.id)}">Analyze</button>
         <button class="btn" data-act="history" data-id="${esc(f.id)}">History</button>
         <button class="btn" data-act="src" data-id="${esc(f.id)}" data-k="${esc(f.ext)}">Preview</button>
+        <button class="btn hs-delete-file"
+          data-act="deletedocument"
+          data-id="${esc(f.id)}"
+          ${['pending', 'indexing'].includes(f.indexing_status) || retrying.has(f.id) ? 'disabled' : ''}>
+          Delete
+        </button>
       </div>`).join('') || '<p class="mut">No files yet.</p>'}
       <div class="drop">Drag files here or <button class="btn" data-act="upload" style="margin-left:6px">Tap to upload</button></div>
     </div>`;

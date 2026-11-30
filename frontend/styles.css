@@ -705,3 +705,20 @@ textarea{resize:vertical}
 }
 /* Document readiness */
 .hs-status{display:inline-block;font-size:12px;font-weight:600;padding:3px 8px;border-radius:8px;background:#eef1f0;color:#53615c;white-space:nowrap}.hs-status.hs-indexed{background:#e3f1ee;color:#0b5f53}.hs-status.hs-indexing,.hs-status.hs-recovery_required{background:#fcebdd;color:#8a4b0f}.hs-status.hs-failed{background:#fbe8e8;color:#9b2525}.sbody .hs-status{display:table;margin-top:4px;font-size:12px}.sbody .hs-indexed{color:#0b5f53}.frow{flex-wrap:wrap}.frow>button[data-act="retryindex"]{font-size:13px;white-space:nowrap}
+
+/* Individual document deletion */
+.hs-delete-file {
+  color: #b42318;
+  border-color: #efc5c2;
+}
+
+.hs-delete-file:hover:not(:disabled) {
+  background: #fef2f2;
+  border-color: #dc2626;
+  color: #991b1b;
+}
+
+.hs-delete-file:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
