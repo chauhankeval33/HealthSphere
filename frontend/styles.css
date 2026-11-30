@@ -722,3 +722,39 @@ textarea{resize:vertical}
   opacity: 0.45;
   cursor: not-allowed;
 }
+
+
+/* HealthSphere chat scroll propagation fix */
+
+.chat {
+    overflow: clip;
+}
+
+.chat .msgs {
+    overscroll-behavior: auto;
+    scroll-behavior: auto;
+}
+
+.chat .bub {
+    flex-shrink: 0;
+}
+
+
+/* HealthSphere latest question scroll anchor */
+
+.chat .msgs {
+    overflow-anchor: none;
+    overscroll-behavior: auto;
+    scroll-behavior: auto;
+}
+
+.chat .msgs > .bub {
+    flex-shrink: 0;
+}
+
+.chat-scroll-spacer {
+    flex: 0 0 auto;
+    width: 100%;
+    height: 0;
+    pointer-events: none;
+}

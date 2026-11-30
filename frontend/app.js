@@ -712,13 +712,17 @@ function showChunkCitation(p, sources, sourceIndex, chunkIndex) {
     </footer>`);
 }
 
-function drawChat(p) {
+function drawChat(p, focusLatest = false) {
   const m = $('#msgs');
   if (!m) return;
 
+  const previousScroll = m.scrollTop;
+  const hadMessages = !!m.querySelector('.bub');
+  const shouldFocus = focusLatest || !hadMessages;
+
   if (!p.chat.length) {
     m.innerHTML = `<div class="hero">
-      <h2>Ask about ${esc(p.name.split(' ')[0])}’s health</h2>
+      <h2>Ask about ${esc(p.name.split(' ')[0])}&rsquo;s health</h2>
       <p>Answers are generated using this patient's indexed records, uploaded documents and available clinical notes, with source references you can check.</p>
       <div class="chips">
         ${CHIPS.map(c => `<button class="chip" data-act="chip" data-q="${esc(c)}">${esc(c)}</button>`).join('')}
@@ -728,7 +732,9 @@ function drawChat(p) {
   }
 
   m.innerHTML = p.chat.map((message, messageIndex) => {
-    if (message.typing) return '<div class="bub a dots"><span></span><span></span><span></span></div>';
+    if (message.typing) {
+      return '<div class="bub a dots"><span></span><span></span><span></span></div>';
+    }
 
     if (message.r === 'u') {
       return `<div class="bub u">${esc(message.t)}</div>`;
@@ -738,16 +744,94 @@ function drawChat(p) {
       ${renderChatAnswer(message.t, message.sources)}
       ${renderChatSources(message.sources)}
     </div>`;
-  }).join('');
+  }).join('') +
+    '<div class="chat-scroll-spacer" aria-hidden="true"></div>';
 
-  // Render LaTeX and medical formulas after inserting the answer.
-  if (window.MathJax && window.MathJax.typesetPromise) {
-    window.MathJax.typesetPromise([m]).catch(error => {
-      console.warn("MathJax rendering issue:", error);
+  const questions = m.querySelectorAll('.bub.u');
+  const latestQuestion = questions[questions.length - 1];
+  const spacer = m.querySelector('.chat-scroll-spacer');
+
+  function latestQuestionTop() {
+    if (!latestQuestion) return 0;
+
+    const paddingTop =
+      parseFloat(getComputedStyle(m).paddingTop) || 0;
+
+    return Math.max(
+      0,
+      m.scrollTop +
+      latestQuestion.getBoundingClientRect().top -
+      m.getBoundingClientRect().top -
+      m.clientTop -
+      paddingTop
+    );
+  }
+
+  function updateScrollSpace() {
+    if (!m.isConnected || !spacer.isConnected) return;
+
+    spacer.style.height = '0px';
+
+    const target = latestQuestionTop();
+    const maximumScroll = m.scrollHeight - m.clientHeight;
+
+    spacer.style.height =
+      Math.ceil(Math.max(0, target - maximumScroll)) + 'px';
+  }
+
+  updateScrollSpace();
+
+  m.scrollTop = shouldFocus
+    ? latestQuestionTop()
+    : previousScroll;
+
+  // Keep the latest question below the sticky workspace header.
+  if (focusLatest && latestQuestion) {
+    requestAnimationFrame(() => {
+      if (!m.isConnected || !latestQuestion.isConnected) return;
+
+      const header = document.querySelector('.top');
+      const tabs = document.querySelector('.tabs');
+
+      let visibleTop = header
+        ? Math.max(0, header.getBoundingClientRect().bottom)
+        : 0;
+
+      if (tabs && getComputedStyle(tabs).position === 'sticky') {
+        const tabsRect = tabs.getBoundingClientRect();
+
+        if (tabsRect.top <= visibleTop + 2) {
+          visibleTop = Math.max(visibleTop, tabsRect.bottom);
+        }
+      }
+
+      visibleTop += 12;
+
+      const questionRect = latestQuestion.getBoundingClientRect();
+
+      if (questionRect.top < visibleTop) {
+        window.scrollBy({
+          top: questionRect.top - visibleTop,
+          behavior: 'instant'
+        });
+      }
     });
   }
 
-  m.scrollTop = m.scrollHeight;
+  // Keep the current reading position after formula rendering.
+  if (window.MathJax?.typesetPromise) {
+    window.MathJax.typesetPromise([m])
+      .catch(error => {
+        console.warn("MathJax rendering issue:", error);
+      })
+      .finally(() => {
+        if (!m.isConnected || !spacer.isConnected) return;
+
+        const readingPosition = m.scrollTop;
+        updateScrollSpace();
+        m.scrollTop = readingPosition;
+      });
+  }
 }
 
 /* Restore a previously saved conversation when reopening a patient. */
@@ -804,7 +888,7 @@ async function ask(p, question) {
 
   const pendingMessage = { typing: 1 };
   p.chat.push({ r: 'u', t: q }, pendingMessage);
-  drawChat(p);
+  drawChat(p, true);
 
   try {
     const requestBody = { question: q, match_count: 5 };
