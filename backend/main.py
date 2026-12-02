@@ -1,4 +1,3 @@
-
 import logging
 
 from fastapi import FastAPI, Request
@@ -12,6 +11,7 @@ from backend.api.patients import router as patients_router
 from backend.api.documents import router as documents_router
 from backend.api.rag import router as rag_router
 from backend.api.visit_notes import router as visit_notes_router
+from backend.api.analytics import router as analytics_router
 
 
 # --------------------------------------------------
@@ -93,6 +93,7 @@ app.include_router(patients_router)
 app.include_router(documents_router)
 app.include_router(rag_router)
 app.include_router(visit_notes_router)
+app.include_router(analytics_router)
 
 
 # --------------------------------------------------

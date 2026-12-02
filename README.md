@@ -90,3 +90,39 @@ The deployed demo has been manually tested for authentication, patient managemen
 ## License
 
 No license assigned; all rights reserved unless a license is added.
+## V2.0.0-alpha.1 - Medical Analytics
+
+### New features
+
+- Structured medical observation extraction.
+- Automatic background extraction after document upload.
+- Patient-specific medical analytics and trend charts.
+- Source document and page-level evidence.
+- Independent RAG and extraction processing statuses.
+- Automatic Analytics refresh.
+- Extraction retry and interrupted-job recovery.
+- Patient identity conflict detection.
+- Server-only observation writes and attempt-based protection.
+
+### Validation
+
+- Database safeguard checks: 10/10.
+- Release API checks: 16/16.
+- Unit tests: 3/3.
+- Cross-account and RAG identity checks: 11/11.
+- Automatic extraction tested with six fictional thyroid reports.
+
+### Deployment
+
+Requires Supabase migrations 7, 8 and 9.
+
+The backend requires HEALTHSPHERE_ANALYTICS_SERVER_KEY.
+This credential must never be exposed to the frontend.
+
+### Known limitations
+
+- Background jobs are not durable across server restarts.
+- OCR may run separately for RAG and Analytics.
+- Extracted measurements require human verification.
+- Demonstration project for fictional patient data only.
+- Not a clinically validated healthcare system.

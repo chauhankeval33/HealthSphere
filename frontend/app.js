@@ -109,7 +109,8 @@ function mapBackendDocument(doc) {
     ext: extension, date: doc.created_at ? doc.created_at.slice(0, 10) : '',
     size: fileSize, mime_type: mimeType, file_size: sizeBytes,
     indexing_status: doc.indexing_status || "unknown",
-    ready_for_chat: doc.ready_for_chat === true, can_retry: doc.can_retry === true
+    ready_for_chat: doc.ready_for_chat === true, can_retry: doc.can_retry === true,
+    extraction_status: doc.extraction_status || "unknown", extraction_scheduled: doc.extraction_scheduled === true
   };
 }
 
@@ -288,6 +289,24 @@ function statusMarkup(f) {
   const state = f.ready_for_chat ? 'indexed' : (f.indexing_status === 'indexed' ? 'unknown' : f.indexing_status);
   return `<span class="hs-status hs-${esc(state)}">${esc(statusLabels[state] || statusLabels.unknown)}</span>`;
 }
+const extracting = new Set();
+const extractionLabels = {unknown:'Analytics status unavailable',pending:'Not extracted',queued:'Waiting for extraction…',processing:'Extracting measurements…',completed:'Analytics ready',failed:'Extraction failed',recovery_required:'Extraction interrupted',identity_conflict:'Patient identity conflict',review_required:'Review required'};
+function extractionMarkup(f) {
+  const state = extracting.has(f.id) ? 'processing' : f.extraction_status;
+  const cls = ({completed:'indexed',processing:'indexing',queued:'pending',failed:'failed',recovery_required:'recovery_required',identity_conflict:'failed',review_required:'recovery_required'})[state] || 'unknown';
+  const retry = ['pending','failed','recovery_required'].includes(state);
+  return `<span class="hs-status hs-${cls}">${esc(extractionLabels[state] || extractionLabels.unknown)}</span>${retry ? `<button class="btn" data-act="extractobservations" data-id="${esc(f.id)}">${state==='pending'?'Extract measurements':'Retry extraction'}</button>` : ''}`;
+}
+async function retryExtraction(p,id) {
+  const f=p.files.find(x=>x.id===id), token=authToken;
+  if (!f || extracting.has(id) || !['pending','failed','recovery_required'].includes(f.extraction_status)) return;
+  extracting.add(id); refreshFileUI(p); startReadinessPolling(p);
+  try {
+    const result=await apiRequest(`/api/patients/${encodeURIComponent(p.id)}/documents/${encodeURIComponent(id)}/extract-observations`,{method:'POST'});
+    if(curr()===p && token===authToken) toast(extractionLabels[result.status] || 'Extraction status updated');
+  } catch(error) { if(curr()===p && token===authToken) toast(error.message); }
+  finally { extracting.delete(id); if(curr()===p && token===authToken) startReadinessPolling(p); }
+}
 function stopReadinessPolling() {
   clearTimeout(readinessTimer);
   readinessGeneration++;
@@ -307,12 +326,19 @@ function startReadinessPolling(p) {
     try {
       const result = await apiRequest(`/api/patients/${encodeURIComponent(p.id)}/documents`, {signal: AbortSignal.timeout(20000)});
       if (!active()) return;
-      p.files = (result.documents || []).map(mapBackendDocument);
+      const old = new Map(p.files.map(f=>[f.id,f]));
+      p.files = (result.documents || []).map(mapBackendDocument).map(f=>{
+        const previous=old.get(f.id);
+        if(f.extraction_status==='pending' && previous?.extraction_scheduled && Date.now()<deadline) { f.extraction_status='queued'; f.extraction_scheduled=true; }
+        return f;
+      });
+      const changed=p.files.some(f=>f.extraction_status==='completed' && old.get(f.id)?.extraction_status!=='completed');
       refreshFileUI(p);
+      if(changed && p.tab==='analytics') loadAnalytics(p);
     } catch (error) { if (!active()) return; }
-    if (active() && Date.now() < deadline && p.files.some(f => ['pending','indexing'].includes(f.indexing_status) || retrying.has(f.id))) readinessTimer = setTimeout(tick, 3000);
+    if (active() && Date.now() < deadline && p.files.some(f => ['pending','indexing'].includes(f.indexing_status) || ['queued','processing','unknown'].includes(f.extraction_status) || retrying.has(f.id) || extracting.has(f.id))) readinessTimer = setTimeout(tick, 3000);
   };
-  if (p.files.some(f => ['pending','indexing'].includes(f.indexing_status) || retrying.has(f.id))) readinessTimer = setTimeout(tick, 3000);
+  readinessTimer = setTimeout(tick, 0);
 }
 async function retryIndexing(p, id) {
   if (retrying.has(id) || !p.files.find(f => f.id === id && f.can_retry)) return;
@@ -341,7 +367,7 @@ async function deleteDocument(patient, documentId) {
   if (!file || deletingDocuments.has(documentId)) return;
 
   if (['pending', 'indexing'].includes(file.indexing_status) ||
-      retrying.has(documentId)) {
+      retrying.has(documentId) || extracting.has(documentId) || ['queued','processing'].includes(file.extraction_status)) {
     toast('Wait until document processing finishes');
     return;
   }
@@ -407,7 +433,7 @@ function detail(p) {
   const S = src(p);
   const tabs = [
     ['ask', 'Ask'], ['visits', 'Visits & notes', p.notes.length],
-    ['files', 'Files', p.files.length], ['profile', 'Profile']
+    ['files', 'Files', p.files.length], ['analytics', 'Analytics'], ['profile', 'Profile']
   ];
 
   $('#app').innerHTML = `<section class="wrap">
@@ -437,6 +463,7 @@ function detail(p) {
     drawChat(p);
     restoreChatHistory(p);
   }
+  if (p.tab === 'analytics') loadAnalytics(p);
   startReadinessPolling(p);
 }
 
@@ -446,6 +473,7 @@ const row = s => `<button class="src" data-act="src" data-id="${esc(s.id)}" data
 </button>`;
 
 function pane(p, S) {
+  if (p.tab === 'analytics') return '<div id="analyticsPane" class="box" aria-live="polite">Loading health analytics…</div>';
 if (p.tab === 'ask') {
   return `<div class="ask">
     <div class="chat">
@@ -490,7 +518,7 @@ if (p.tab === 'ask') {
         <span class="bdg">${esc(f.ext)}</span>
         <b style="font-weight:500;overflow-wrap:anywhere">${esc(f.name)}</b>
         <span class="meta">${esc(f.type)} · ${fd(f.date)}</span>
-        <span class="meta">${esc(f.size)}</span>${statusMarkup(f)}
+        <span class="meta">${esc(f.size)}</span><span class="hs-file-states">${statusMarkup(f)}${extractionMarkup(f)}</span>
         ${f.can_retry || retrying.has(f.id) ? `<button class="btn" data-act="retryindex" data-id="${esc(f.id)}" ${retrying.has(f.id) ? "disabled" : ""}>${retrying.has(f.id) ? "Retrying…" : "Retry indexing"}</button>` : ""}
         <button class="btn" data-act="analyze" data-id="${esc(f.id)}">Analyze</button>
         <button class="btn" data-act="history" data-id="${esc(f.id)}">History</button>
@@ -498,7 +526,7 @@ if (p.tab === 'ask') {
         <button class="btn hs-delete-file"
           data-act="deletedocument"
           data-id="${esc(f.id)}"
-          ${['pending', 'indexing'].includes(f.indexing_status) || retrying.has(f.id) ? 'disabled' : ''}>
+          ${['pending', 'indexing'].includes(f.indexing_status) || retrying.has(f.id) || extracting.has(f.id) || ['queued','processing'].includes(f.extraction_status) ? 'disabled' : ''}>
           Delete
         </button>
       </div>`).join('') || '<p class="mut">No files yet.</p>'}
@@ -1453,6 +1481,7 @@ document.addEventListener('click', e => {
 
     src: () => { if (p) preview(p, b.dataset.id, b.dataset.k); },
 
+    extractobservations: () => { if(p) retryExtraction(p,b.dataset.id); },
     retryindex: () => { if (p) retryIndexing(p, b.dataset.id); },
     analyze: () => { if (p) analyzeDocument(p, b.dataset.id); },
 
@@ -1719,7 +1748,7 @@ document.addEventListener('click', e => {
           });
           const doc = result.document;
 
-          uploadedFiles.push(mapBackendDocument({...doc, indexing_status: doc.indexing_status || (result.indexing_scheduled ? 'pending' : 'unknown'), can_retry: true}));
+          uploadedFiles.push(mapBackendDocument({...doc, indexing_status: doc.indexing_status || (result.indexing_scheduled ? 'pending' : 'unknown'), can_retry: true, extraction_status: result.extraction_scheduled ? "queued" : "pending", extraction_scheduled: result.extraction_scheduled === true}));
         } catch (error) {
           console.error(`Upload failed: ${f.name}`, error);
           failedFiles.push(f.name);
@@ -1771,3 +1800,101 @@ document.addEventListener('keydown', e => {
 /* ---------- Start application ---------- */
 
 initializeApp();
+
+/* Patient analytics — read-only, scoped to the active workspace. */
+async function loadAnalytics(p) {
+  const host = $('#analyticsPane'), token = authToken;
+  const periodValue=$('#haPeriod')?.value || "all", categoryValue=$('#haCategory')?.value || "";
+  const request = Symbol(); p.analyticsRequest=request;
+  if (!host) return;
+  const active = () => p.analyticsRequest===request && host.isConnected && authToken === token && curr()?.id === p.id && p.tab === 'analytics';
+  host.innerHTML = '<p class="mut">Loading health analytics…</p>';
+  try {
+    let offset = 0, rows = [];
+    do {
+      const result = await apiRequest(`/api/patients/${encodeURIComponent(p.id)}/analytics/observations?offset=${offset}&limit=500`);
+      if (!active()) return;
+      if (!Array.isArray(result.observations)) throw new Error('Invalid analytics response');
+      rows.push(...result.observations);
+      const next = result.next_offset;
+      if (next !== null && (!Number.isInteger(next) || next <= offset)) throw new Error('Invalid pagination');
+      offset = next;
+    } while (offset !== null);
+    rows = rows.filter(r => r.patient_id === p.id && r.review_status !== 'rejected' && typeof r.value === 'number' && Number.isFinite(r.value) && /^\d{4}-\d{2}-\d{2}$/.test(r.observation_date) && Number.isFinite(Date.parse(r.observation_date)));
+    if (!active()) return;
+    host.classList.remove('box');
+    host.innerHTML = `<div class="box ha-head"><div><h2>Health analytics</h2><p class="mut">Measurements across medical reports</p></div><div class="ha-controls"><label><span>Period</span><select id="haPeriod"><option value="3">Last 3 months</option><option value="6">Last 6 months</option><option value="12">Last 12 months</option><option value="all" selected>All records</option></select></label><label><span>Category</span><select id="haCategory"><option value="">All categories</option></select></label><button class="btn" id="haRefresh">Refresh</button></div></div><div id="haResults"></div><p class="note">Unverified extracted measurements; verify against original reports. Missing readings are not estimated.</p>`;
+    const category = $('#haCategory', host);
+    for (const name of [...new Set(rows.map(r => r.category))].sort()) { const opt = document.createElement('option'); opt.value = name; opt.textContent = String(name).replace(/_/g," ").replace(/^./,c=>c.toUpperCase()); category.append(opt); }
+    $('#haPeriod',host).value=periodValue;
+    if([...category.options].some(o=>o.value===categoryValue)) category.value=categoryValue;
+    let page = 0;
+    const render = () => {
+      if (!active()) return;
+      const period = $('#haPeriod', host).value;
+      const cutoff = new Date(); cutoff.setUTCMonth(cutoff.getUTCMonth() - Number(period));
+      const selected = rows.filter(r => (!category.value || r.category === category.value) && (period === 'all' || r.observation_date >= cutoff.toISOString().slice(0,10)));
+      const groups = new Map();
+      for (const r of selected) { const key = JSON.stringify([r.metric_code,r.unit]); if (!groups.has(key)) groups.set(key,[]); groups.get(key).push(r); }
+      const ordered = [...groups.values()].map(g=>g.sort((a,b)=>a.observation_date.localeCompare(b.observation_date)));
+      const priority = ['fasting_glucose','hba1c','systolic_bp','diastolic_bp','body_weight'];
+      const rank = g => { const i=priority.indexOf(g[0].metric_code); return i<0?99:i; };
+      ordered.sort((a,b)=>rank(a)-rank(b)||a[0].metric_name.localeCompare(b[0].metric_name));
+      const paired = new Map();
+      const bpGroups = ordered.filter(g=>['systolic_bp','diastolic_bp'].includes(g[0].metric_code)&&g[0].unit==='mmHg');
+      if(bpGroups.length===2){
+        const sys=bpGroups.find(g=>g[0].metric_code==='systolic_bp'), dia=bpGroups.find(g=>g[0].metric_code==='diastolic_bp');
+        const key=r=>JSON.stringify([r.document_id,r.observation_date]);
+        const matches=sys.flatMap(r=>{const d=dia.filter(x=>key(x)===key(r));return d.length===1&&sys.filter(x=>key(x)===key(r)).length===1?[{s:r,d:d[0]}]:[];});
+        if(matches.length===sys.length&&matches.length===dia.length&&new Set(matches.map(x=>x.s.observation_date)).size===matches.length){paired.set(sys,dia);}
+      }
+      const hidden=new Set(paired.values());
+      const displays=ordered.filter(g=>!hidden.has(g));
+      const cards=displays.map(g=>{
+        const d=paired.get(g), latest=g.at(-1), first=g[0];
+        const ambiguous=new Set(g.filter(r=>r.observation_date===latest.observation_date).map(r=>r.value)).size>1;
+        const firstAmbiguous=new Set(g.filter(r=>r.observation_date===first.observation_date).map(r=>r.value)).size>1;
+        const other=d?.find(r=>r.document_id===latest.document_id&&r.observation_date===latest.observation_date);
+        const change=g.length>1&&!ambiguous&&!firstAmbiguous&&first.observation_date!==latest.observation_date;
+        const delta=Number((latest.value-first.value).toFixed(3));
+        const otherFirst=d?.find(r=>r.document_id===first.document_id&&r.observation_date===first.observation_date);
+        return `<article class="box ha-card"><h3>${d?'Blood pressure':esc(latest.metric_name)}</h3><div class="ha-value">${ambiguous?'Multiple readings':esc(latest.value)}${other?'/'+esc(other.value):''} <small>${esc(latest.unit)}</small></div><p class="mut">${fd(latest.observation_date)} · ${g.length} ${d?'paired readings':'readings'}</p>${change?`<p class="ha-change">Change: ${esc(delta)}${other&&otherFirst?' / '+esc(Number((other.value-otherFirst.value).toFixed(3))):''} ${esc(latest.unit==='%'?'percentage points':latest.unit)}</p>`:''}</article>`;
+      }).join('');
+      const charts=displays.map(g=>`<article class="box ha-chart"><h3>${paired.has(g)?'Blood pressure':esc(g[0].metric_name)} trend</h3><p class="mut">${esc(g[0].unit)} · Recorded readings</p>${analyticsPlot(g,paired.get(g))}</article>`).join('');
+      const sorted=[...selected].sort((a,b)=>b.observation_date.localeCompare(a.observation_date)||a.metric_name.localeCompare(b.metric_name)||String(a.id).localeCompare(String(b.id)));
+      const pages=Math.max(1,Math.ceil(sorted.length/10));page=Math.min(page,pages-1);
+      const table=sorted.slice(page*10,page*10+10).map(r=>`<tr><td>${fd(r.observation_date)}</td><td>${esc(r.metric_name)}</td><td>${esc(r.value)} ${esc(r.unit)}</td><td><span class="ha-review">${esc(({ai_extracted:'Unverified',verified:'Verified'})[r.review_status]||'Review pending')}</span></td><td><details><summary>${esc(p.files.find(f=>String(f.id)===String(r.document_id))?.name||'Source report')} · Page ${esc(r.source_page)}</summary><p class="ha-evidence">${esc(r.source_text)}</p><button class="btn" data-act="cite" data-id="${esc(r.document_id)}">Open report</button></details></td></tr>`).join('');
+      const resultHost=$('#haResults',host);
+      resultHost.innerHTML=selected.length?`<p class="ha-count mut">${selected.length} measurements · ${new Set(selected.map(r=>r.document_id)).size} source reports</p><div class="ha-grid">${cards}</div><div class="ha-charts">${charts}</div><div class="box"><h3>Measurement history</h3><div class="ha-table"><table><thead><tr><th>Date</th><th>Measurement</th><th>Value</th><th>Review</th><th>Evidence</th></tr></thead><tbody>${table}</tbody></table></div><div class="ha-pagination"><span class="mut">${page*10+1}–${Math.min((page+1)*10,sorted.length)} of ${sorted.length}</span><button class="btn" id="haPrev" ${page===0?'disabled':''}>Previous</button><button class="btn" id="haNext" ${page===pages-1?'disabled':''}>Next</button></div></div>`:'<div class="box"><h3>No measurements available</h3><p class="mut">No extracted observations match these filters. Reports must be extracted before analytics appear.</p></div>';
+      if(selected.length){$('#haPrev',host).onclick=()=>{page--;render();};$('#haNext',host).onclick=()=>{page++;render();};}
+
+    };
+    $('#haPeriod',host).addEventListener('change',()=>{page=0;render();}); category.addEventListener('change',()=>{page=0;render();});
+    $('#haRefresh',host).addEventListener('click',()=>loadAnalytics(p)); render();
+  } catch (error) { if (active()) { host.innerHTML = '<div class="box"><h3>Unable to load analytics</h3><p class="mut">Please retry or sign in again.</p><button class="btn" id="haRetry">Retry</button></div>'; $('#haRetry',host).onclick=()=>loadAnalytics(p); } }
+}
+function analyticsPlot(rows, secondary) {
+  const all=[...rows,...(secondary||[])], values=all.map(r=>r.value), lo=Math.min(...values), hi=Math.max(...values), pad=(hi-lo)*.12||Math.max(Math.abs(lo)*.05,.1), rawMin=lo-pad,rawMax=hi+pad;
+  const target=(rawMax-rawMin)/4, power=10**Math.floor(Math.log10(target));
+  const step=([1,2,2.5,5,10].find(n=>n*power>=target)||10)*power;
+  const min=Math.floor(rawMin/step)*step,max=Math.ceil(rawMax/step)*step;
+  const tickCount=Math.round((max-min)/step);
+  const formatDate=date=>new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',timeZone:'UTC',...(start!==end&&new Date(start).getUTCFullYear()!==new Date(end).getUTCFullYear()?{year:'2-digit'}:{})}).format(new Date(date));
+  const times=all.map(r=>Date.parse(r.observation_date)), start=Math.min(...times), end=Math.max(...times);
+  const x=r=>start===end?240:58+(Date.parse(r.observation_date)-start)/(end-start)*380, y=v=>170-(v-min)/(max-min)*145;
+  const ticks=Array.from({length:tickCount+1},(_,i)=>min+step*i).map(v=>`<line x1="58" x2="438" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" stroke-dasharray="4 4"/><text x="49" y="${y(v)+4}" text-anchor="end">${esc(Number(v.toPrecision(12)))}</text>`).join('');
+  const draw=(g,color)=>{
+    const sorted=[...g].sort((a,b)=>a.observation_date.localeCompare(b.observation_date));
+    const unique=new Set(sorted.map(r=>r.observation_date)).size===sorted.length;
+    const sparse=sorted[0]?.metric_code==='hba1c';
+    const points=sorted.map(r=>`${x(r)},${y(r.value)}`).join(' ');
+    const connect=unique&&sorted.length>1;
+    const area=connect&&!sparse&&!secondary?`<polygon points="${x(sorted[0])},170 ${points} ${x(sorted[sorted.length-1])},170" fill="${color}" opacity=".09"/>`:'';
+    const line=connect?`<polyline points="${points}" stroke="${color}" stroke-width="2.5" fill="none" stroke-linejoin="round" ${sparse?'stroke-dasharray="5 5"':''}/>`:'';
+    const labels=unique&&sorted.length<=8;
+    return area+line+sorted.map((r,i)=>`<circle cx="${x(r)}" cy="${y(r.value)}" r="4.5" fill="${color}" tabindex="0" aria-label="${esc(r.observation_date)}: ${esc(r.value)} ${esc(r.unit)}"><title>${esc(r.observation_date)}: ${esc(r.value)} ${esc(r.unit)}</title></circle>${labels?`<text class="ha-point-value" x="${x(r)}" y="${y(r.value)+(color==='var(--bluink)'?15:-10)}" text-anchor="middle" style="fill:${color}">${esc(r.value)}</text>`:''}`).join('');
+  };
+  const dates=[...new Set(all.map(r=>r.observation_date))].sort();
+  const labels=dates.filter((_,i)=>i===0||i===dates.length-1|| (dates.length<=6)).map(date=>`<text x="${x({observation_date:date})}" y="194" text-anchor="middle">${esc(formatDate(date))}</text>`).join('');
+  return `<svg class="ha-plot" viewBox="0 0 480 210" role="img" aria-label="Recorded ${esc(rows[0].metric_name)} measurements">${ticks}${draw(rows,'var(--p)')}${secondary?draw(secondary,'var(--bluink)'):''}${labels}</svg>${secondary?'<div class="ha-legend"><span>● Systolic</span><span>● Diastolic</span></div>':''}<small class="mut">Recorded readings only · No estimated values${rows[0].metric_code==='hba1c'?' · Dashed line connects recorded readings only':''}</small>`;
+}

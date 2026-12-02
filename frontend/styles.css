@@ -758,3 +758,16 @@ textarea{resize:vertical}
     height: 0;
     pointer-events: none;
 }
+
+/* Analytics uses existing Patient Workspace tokens. */
+.ha-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:16px}.ha-head p,.ha-card p{margin:4px 0}.ha-controls{display:flex;flex-wrap:wrap;gap:12px;align-items:end}.ha-controls label{font-size:13px;color:var(--mut)}.ha-controls select{display:block;width:auto;max-width:100%}.ha-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:16px;margin-bottom:24px}.ha-card{margin:0;min-width:0}.ha-card h3{font-size:16px}.ha-value{font:600 clamp(24px,3vw,36px)/1.3 "Space Grotesk",Inter,sans-serif;color:var(--ink);margin-top:12px}.ha-value small{font:500 14px Inter,sans-serif;color:var(--mut)}.ha-change{color:var(--p);font-size:14px}.ha-plot{width:100%;display:block;margin-top:12px}.ha-plot text{font:10px Inter,sans-serif;fill:var(--mut)}.ha-table{overflow-x:auto;margin-top:16px}.ha-table table{border-collapse:collapse;width:100%;font-size:14px}.ha-table th,.ha-table td{text-align:left;padding:12px;border-bottom:1px solid var(--line);vertical-align:top}.ha-table th{color:var(--mut);font-weight:600}.ha-evidence{white-space:pre-wrap;overflow-wrap:anywhere;min-width:160px}.ha-table summary{cursor:pointer;color:var(--p)}
+
+/* Analytics refinement — scoped to the analytics pane. */
+#analyticsPane{margin-top:20px}.ha-head{align-items:center;gap:24px}.ha-controls{align-items:flex-end;gap:12px}.ha-controls label{display:flex;flex-direction:column;gap:7px;font-weight:500;min-width:0}.ha-controls select{min-height:48px;min-width:150px;width:100%}.ha-controls .btn{min-height:48px}.ha-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:16px}.ha-card{padding:20px}.ha-count{font-size:14px;margin:16px 0}.ha-charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px;margin-bottom:24px}.ha-chart{min-width:0;margin:0}.ha-chart p{font-size:14px;margin:4px 0}.ha-plot text{font-size:12px}.ha-legend{display:flex;gap:18px;justify-content:center;font-size:13px;color:var(--p)}.ha-legend span+span{color:var(--bluink)}.ha-review{display:inline-block;background:var(--tint);color:var(--pd);border-radius:8px;padding:3px 8px;font-size:12px}.ha-pagination{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap;margin-top:16px}.ha-pagination .mut{margin-right:auto}.ha-pagination button:disabled{opacity:.45;cursor:not-allowed}.ha-table summary{max-width:300px;overflow-wrap:anywhere}.ha-table td{min-width:90px}@media(max-width:640px){.ha-controls{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.ha-controls select{min-width:0}.ha-controls .btn{grid-column:1/-1}.ha-pagination{justify-content:space-between}}
+
+/* Analytics chart point focus and hover */
+.ha-plot circle:hover,.ha-plot circle:focus{stroke:var(--ink);stroke-width:2;outline:none}
+
+.ha-plot .ha-point-value{font-size:11px;font-weight:600;paint-order:stroke;stroke:var(--card,white);stroke-width:3px;stroke-linejoin:round;pointer-events:none}
+
+.hs-file-states{display:flex;flex-wrap:wrap;align-items:center;gap:6px;flex:0 1 220px}.frow{flex-wrap:wrap;overflow-x:visible}.hs-file-states .btn{font-size:12px;min-height:32px}

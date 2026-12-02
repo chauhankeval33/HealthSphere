@@ -1,4 +1,6 @@
 from fastapi import BackgroundTasks
+from backend.services.background_observation_service import run_background_observations
+import os
 from backend.services.background_indexing_service import (
     run_background_indexing,
 )
@@ -118,10 +120,19 @@ async def upload_document(
             document_id=str(document["id"]),
         )
 
+        extraction_scheduled = bool(os.environ.get('HEALTHSPHERE_ANALYTICS_SERVER_KEY', '').strip())
+        if extraction_scheduled:
+            background_tasks.add_task(
+                run_background_observations, client=client,
+                user_id=str(user.id), patient_id=str(patient_id),
+                document_id=str(document["id"]),
+            )
+
         return {
             "message": "Document uploaded successfully",
             "document": document,
             "indexing_scheduled": True,
+            "extraction_scheduled": extraction_scheduled,
         }
 
     except HTTPException:
@@ -169,6 +180,22 @@ def list_patient_documents(
             client=client,
             patient_id=str(patient_id),
         )
+
+        # Read-only, owner-scoped extraction state; one query per page.
+        from datetime import datetime, timezone, timedelta
+        states = {}
+        for offset in range(0, len(documents), 100):
+            ids = [str(d['id']) for d in documents[offset:offset+100]]
+            rows = client.table('healthsphere_observation_extractions').select('document_id,status,started_at').eq('owner_id',str(user.id)).eq('patient_id',str(patient_id)).in_('document_id',ids).execute().data or []
+            for row in rows:
+                state = row['status']
+                if state == 'processing' and row.get('started_at'):
+                    started = datetime.fromisoformat(row['started_at'].replace('Z','+00:00'))
+                    if started < datetime.now(timezone.utc)-timedelta(minutes=15):
+                        state = 'recovery_required'
+                states[str(row['document_id'])] = state
+        for document in documents:
+            document['extraction_status'] = states.get(str(document['id']), 'pending')
 
         return {
             "patient_id": str(patient_id),
