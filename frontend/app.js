@@ -1844,51 +1844,61 @@ async function loadAnalytics(p) {
     metric.value=savedFilters.metric;from.value=savedFilters.from;to.value=savedFilters.to;
     let page = 0;
     const pageSize = 5;
-    const render = () => {
+    let filterGeneration=0, cachedKey=null, cachedData=null;
+    const render = async () => {
       if (!active()) return;
+      const generation=++filterGeneration;
       const period = $('#haPeriod', host).value;
       $('#haDates',host).hidden=period!=='custom';
       const now=new Date(), today=now.toISOString().slice(0,10);
       const cutoff=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()-Number(period||0),1));
       if(period!=='all'&&period!=='custom') cutoff.setUTCDate(Math.min(now.getUTCDate(),new Date(Date.UTC(cutoff.getUTCFullYear(),cutoff.getUTCMonth()+1,0)).getUTCDate()));
       const lower=period==='custom'?from.value:period==='all'?'':cutoff.toISOString().slice(0,10), upper=period==='custom'?to.value:period==='all'?'':today;
-      if(lower&&upper&&lower>upper){$('#haResults',host).innerHTML='<p role="alert">Start date must be on or before end date.</p>';return;}
-      const selected=rows.filter(r=>(!category.value||r.category===category.value)&&(!metric.value||r.metric_code===metric.value||(metric.value==='bp'&&['systolic_bp','diastolic_bp'].includes(r.metric_code)))&&(!lower||r.observation_date>=lower)&&(!upper||r.observation_date<=upper));
-      const groups = new Map();
-      for (const r of selected) { const key = JSON.stringify([r.metric_code,r.unit]); if (!groups.has(key)) groups.set(key,[]); groups.get(key).push(r); }
-      const ordered = [...groups.values()].map(g=>g.sort((a,b)=>a.observation_date.localeCompare(b.observation_date)));
-      const priority = ['fasting_glucose','hba1c','systolic_bp','diastolic_bp','body_weight'];
-      const rank = g => { const i=priority.indexOf(g[0].metric_code); return i<0?99:i; };
-      ordered.sort((a,b)=>rank(a)-rank(b)||a[0].metric_name.localeCompare(b[0].metric_name));
-      const paired = new Map();
-      const bpGroups = ordered.filter(g=>['systolic_bp','diastolic_bp'].includes(g[0].metric_code)&&g[0].unit==='mmHg');
-      if(bpGroups.length===2){
-        const sys=bpGroups.find(g=>g[0].metric_code==='systolic_bp'), dia=bpGroups.find(g=>g[0].metric_code==='diastolic_bp');
-        const key=r=>JSON.stringify([r.document_id,r.observation_date]);
-        const matches=sys.flatMap(r=>{const d=dia.filter(x=>key(x)===key(r));return d.length===1&&sys.filter(x=>key(x)===key(r)).length===1?[{s:r,d:d[0]}]:[];});
-        if(matches.length===sys.length&&matches.length===dia.length&&new Set(matches.map(x=>x.s.observation_date)).size===matches.length){paired.set(sys,dia);}
+      const resultHost=$('#haResults',host);
+      if(lower&&upper&&lower>upper){resultHost.innerHTML='<p role="alert">Start date must be on or before end date.</p>';return;}
+      const params=new URLSearchParams();
+      if(lower)params.set('start_date',lower);if(upper)params.set('end_date',upper);
+      if(category.value)params.set('category',category.value);
+      if(metric.value&&metric.value!=='bp')params.set('metric_code',metric.value);
+      const key=params.toString();
+      try {
+      let data=cachedData;
+      if(cachedKey!==key||!data){
+        resultHost.innerHTML='<p class="mut">Loading filtered measurements…</p>';
+        data=await apiRequest(`/api/patients/${encodeURIComponent(p.id)}/analytics/trends?${key}`);
+        if(!active()||generation!==filterGeneration)return;
+        if(!Array.isArray(data.series)||!Array.isArray(data.blood_pressure_pairs)||!data.series.every(g=>Array.isArray(g.points)))throw new Error('Invalid trend response');
+        cachedKey=key;cachedData=data;
       }
+      const evidence=new Map(rows.map(r=>[r.id,r.source_text]));
+      const series=data.series.filter(g=>metric.value!=='bp'||['systolic_bp','diastolic_bp'].includes(g.metric_code));
+      const summaries=new Map();
+      const ordered=series.map(g=>{const points=g.points.map(r=>({...r,source_text:evidence.get(r.id)||''}));summaries.set(points,g);return points;}).filter(g=>g.length);
+      const selected=ordered.flat();
+      const priority=['fasting_glucose','hba1c','systolic_bp','diastolic_bp','body_weight'];
+      const rank=g=>{const i=priority.indexOf(g[0].metric_code);return i<0?99:i;};
+      ordered.sort((a,b)=>rank(a)-rank(b)||a[0].metric_name.localeCompare(b[0].metric_name));
+      const paired=new Map();
+      const sys=ordered.find(g=>g[0].metric_code==='systolic_bp'&&g[0].unit==='mmHg'),dia=ordered.find(g=>g[0].metric_code==='diastolic_bp'&&g[0].unit==='mmHg');
+      const pairs=data.blood_pressure_pairs;
+      if(sys&&dia&&pairs.length===sys.length&&pairs.length===dia.length&&new Set(pairs.map(x=>x.observation_date)).size===pairs.length&&pairs.every(x=>sys.some(r=>r.id===x.systolic.id)&&dia.some(r=>r.id===x.diastolic.id)))paired.set(sys,dia);
       const hidden=new Set(paired.values());
       const displays=ordered.filter(g=>!hidden.has(g));
       const cards=displays.map(g=>{
-        const d=paired.get(g), latest=g.at(-1), first=g[0];
-        const ambiguous=new Set(g.filter(r=>r.observation_date===latest.observation_date).map(r=>r.value)).size>1;
-        const firstAmbiguous=new Set(g.filter(r=>r.observation_date===first.observation_date).map(r=>r.value)).size>1;
-        const other=d?.find(r=>r.document_id===latest.document_id&&r.observation_date===latest.observation_date);
-        const change=g.length>1&&!ambiguous&&!firstAmbiguous&&first.observation_date!==latest.observation_date;
-        const delta=Number((latest.value-first.value).toFixed(3));
-        const otherFirst=d?.find(r=>r.document_id===first.document_id&&r.observation_date===first.observation_date);
-        return `<article class="box ha-card"><h3>${d?'Blood pressure':esc(latest.metric_name)}</h3><div class="ha-value">${ambiguous?'Multiple readings':esc(latest.value)}${other?'/'+esc(other.value):''} <small>${esc(latest.unit)}</small></div><p class="mut">${fd(latest.observation_date)} · ${g.length} ${d?'paired readings':'readings'}</p>${change?`<p class="ha-change">Change: ${esc(delta)}${other&&otherFirst?' / '+esc(Number((other.value-otherFirst.value).toFixed(3))):''} ${esc(latest.unit==='%'?'percentage points':latest.unit)}</p>`:''}</article>`;
+        const d=paired.get(g), summary=summaries.get(g), otherSummary=summaries.get(d), latest=summary.latest, last=g.at(-1);
+        const other=otherSummary?.latest;
+        const change=summary.change!=null&&(!d||otherSummary.change!=null);
+        return `<article class="box ha-card"><h3>${d?'Blood pressure':esc(last.metric_name)}</h3><div class="ha-value">${latest?esc(latest.value):'Multiple readings'}${latest&&other?'/'+esc(other.value):''} <small>${esc(last.unit)}</small></div><p class="mut">${fd(last.observation_date)} · ${summary.count} ${d?'paired readings':'readings'}</p>${change?`<p class="ha-change">Change: ${esc(summary.change)}${d?' / '+esc(otherSummary.change):''} ${esc(last.unit==='%'?'percentage points':last.unit)}</p>`:''}</article>`;
       }).join('');
       const charts=displays.map(g=>`<article class="box ha-chart"><h3>${paired.has(g)?'Blood pressure':esc(g[0].metric_name)} trend</h3><p class="mut">${esc(g[0].unit)} · Recorded readings</p>${analyticsPlot(g,paired.get(g))}</article>`).join('');
       const sorted=[...selected].sort((a,b)=>b.observation_date.localeCompare(a.observation_date)||a.metric_name.localeCompare(b.metric_name)||String(a.id).localeCompare(String(b.id)));
       const pages=Math.max(1,Math.ceil(sorted.length/pageSize));page=Math.min(page,pages-1);
       const table=sorted.slice(page*pageSize,(page+1)*pageSize).map(r=>`<tr><td>${fd(r.observation_date)}</td><td>${esc(r.metric_name)}</td><td>${esc(r.value)} ${esc(r.unit)}</td><td><span class="ha-review">${esc(({ai_extracted:'Unverified',verified:'Verified'})[r.review_status]||'Review pending')}</span></td><td><details><summary>Report · Page ${esc(r.source_page)}</summary><p class="ha-source-name">${esc(p.files.find(f=>String(f.id)===String(r.document_id))?.name||'Source report')}</p><p class="ha-evidence">${esc(r.source_text)}</p><button class="btn" data-act="cite" data-id="${esc(r.document_id)}">Open report</button></details></td></tr>`).join('');
-      const resultHost=$('#haResults',host);
       resultHost.innerHTML=selected.length?`<p class="ha-count mut">${selected.length} measurements · ${new Set(selected.map(r=>r.document_id)).size} source reports</p><div class="ha-grid">${cards}</div><div class="ha-charts">${charts}</div><div class="box ha-history"><h3>Measurement history</h3><p class="mut ha-history-caption">Newest first · 5 readings per page</p><div class="ha-table"><table><thead><tr><th>Date</th><th>Measurement</th><th>Value</th><th>Review</th><th>Evidence</th></tr></thead><tbody>${table}</tbody></table></div><div class="ha-pagination"><span class="mut">${page*pageSize+1}–${Math.min((page+1)*pageSize,sorted.length)} of ${sorted.length}</span><button class="btn" id="haPrev" ${page===0?'disabled':''}>Previous</button><button class="btn" id="haNext" ${page===pages-1?'disabled':''}>Next</button></div></div>`:'<div class="box"><h3>No measurements available</h3><p class="mut">No extracted observations match these filters. Reports must be extracted before analytics appear.</p></div>';
       if(selected.length) mountPatientCharts(resultHost,displays,paired,p);
       if(selected.length){$('#haPrev',host).onclick=()=>{page--;render();};$('#haNext',host).onclick=()=>{page++;render();};}
 
+      } catch(error) { if(active()&&generation===filterGeneration){resultHost.innerHTML='<div class="box"><h3>Unable to load filtered analytics</h3><p class="mut">Try a narrower date range or refresh.</p></div>';}}
     };
     $('#haPeriod',host).addEventListener('change',()=>{page=0;render();}); category.addEventListener('change',()=>{page=0;render();});
     for(const control of [metric,from,to])control.addEventListener('change',()=>{page=0;render();});

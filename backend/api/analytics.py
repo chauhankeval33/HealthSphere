@@ -67,3 +67,30 @@ def observations(patient_id: UUID,metric_code: str|None=None,offset: int=Query(0
     if metric_code: q=q.eq('metric_code',metric_code)
     rows=q.order('observation_date').order('id').range(offset,offset+limit-1).execute().data or []
     return {'observations':rows,'offset':offset,'limit':limit,'next_offset':offset+limit if len(rows)==limit else None,'notice':'Unverified extracted measurements; verify against original reports.'}
+
+
+from datetime import date
+from backend.services.patient_analytics_service import load_rows, summarize
+
+
+def _analytics_result(patient_id, context, start_date, end_date, metric_code, category):
+    c,u,p,_ = patient_context(patient_id, context)
+    if start_date and end_date and start_date > end_date:
+        raise HTTPException(422, 'Start date must not follow end date')
+    try:
+        return summarize(load_rows(c,u,p,start_date,end_date,metric_code,category))
+    except OverflowError:
+        raise HTTPException(422, 'Too many observations; narrow the date range') from None
+
+
+@router.get('/analytics/summary')
+def analytics_summary(patient_id: UUID, start_date: date|None=None, end_date: date|None=None, metric_code: str|None=Query(None,max_length=100), category: str|None=Query(None,max_length=100), context=Depends(get_current_user)):
+    result = _analytics_result(patient_id,context,start_date,end_date,metric_code,category)
+    for series in result['series']:
+        series.pop('points')
+    return result
+
+
+@router.get('/analytics/trends')
+def analytics_trends(patient_id: UUID, start_date: date|None=None, end_date: date|None=None, metric_code: str|None=Query(None,max_length=100), category: str|None=Query(None,max_length=100), context=Depends(get_current_user)):
+    return _analytics_result(patient_id,context,start_date,end_date,metric_code,category)
