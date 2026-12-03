@@ -8,11 +8,13 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'
 }[c]));
 
-const NOW = new Date('2026-11-23T00:00:00Z');
+
 
 const age = d => {
   if (!d) return '—';
+  const NOW = new Date();
   const b = new Date(d);
+  if (!Number.isFinite(b.getTime()) || b > NOW) return '—';
   let a = NOW.getUTCFullYear() - b.getUTCFullYear();
   if (NOW < Date.UTC(NOW.getUTCFullYear(), b.getUTCMonth(), b.getUTCDate())) a--;
   return a;
@@ -96,7 +98,7 @@ function mapBackendDocument(doc) {
   const mimeType = doc.mime_type || '';
   const sizeBytes = Number(doc.file_size || 0);
   let documentType = 'Document';
-  if (mimeType === 'application/pdf') documentType = 'Lab report';
+  if (mimeType === 'application/pdf') documentType = 'PDF document';
   else if (mimeType.startsWith('image/')) documentType = 'Image';
   let fileSize = '—';
   if (sizeBytes > 0) {
@@ -166,25 +168,22 @@ const tint = p => 't' + (P.indexOf(p) % 4);
 
 /* ---------- Home ---------- */
 
-const card = p => `<article class="card">
-  <a class="card-link" href="#/patient/${encodeURIComponent(p.id)}">
-    <div class="who">
-      <span class="av ${tint(p)}">${ini(p.name)}</span>
-      <div><b>${esc(p.name)}</b>
-        <div class="mut">${age(p.dob)} yrs &middot; ${esc(p.sex)} &middot; Blood ${esc(p.bg)}</div>
-      </div>
-    </div>
+const card = p => {
+  const years = age(p.dob);
+  const meta = [Number.isFinite(years) && years >= 0 ? `${years} yrs` : 'Age unknown',
+    p.sex !== 'Not specified' ? p.sex : '',
+    p.bg !== 'Not specified' ? `Blood ${p.bg}` : ''].filter(Boolean).join(' · ');
+  return `<article class="card hs-patient-card">
+    <div class="hs-patient-top"><a class="who" href="#/patient/${encodeURIComponent(p.id)}">
+      <span class="av ${tint(p)}">${esc(ini(p.name))}</span>
+      <div><b>${esc(p.name)}</b><div class="mut">${esc(meta)}</div></div>
+    </a><details class="hs-patient-menu"><summary aria-label="Actions for ${esc(p.name)}" title="Patient actions">${sv('<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>')}</summary>
+      <button class="btn danger" data-act="deletepatient" data-id="${esc(p.id)}">Delete patient</button></details></div>
+    <div class="hs-record" title="${esc(p.id)}">Record ${esc(p.id.slice(0,8))}</div>
     <p class="cond">${esc(p.cond.join(', ') || 'No conditions recorded')}</p>
-    <div class="foot"><span>${p.files.length} files &middot; ${p.notes.length} visits</span>
-      <span>Updated ${esc(p.upd)}</span>
-    </div>
-  </a>
-  <div class="card-actions">
-    <button class="btn danger" data-act="deletepatient" data-id="${esc(p.id)}">
-      Delete patient
-    </button>
-  </div>
-</article>`;
+    <div class="foot"><span>Updated ${esc(p.upd)}</span><a class="hs-open-patient" href="#/patient/${encodeURIComponent(p.id)}">Open workspace ${ic.arrow}</a></div>
+  </article>`;
+};
 
 function showDeletePatientConfirmation(patientId) {
   const patient = P.find(item => item.id === patientId);
@@ -200,7 +199,7 @@ function showDeletePatientConfirmation(patientId) {
     </header>
     <div class="body">
       <p>You are about to permanently delete:</p>
-      <p><strong>${esc(patient.name)}</strong></p>
+      <p><strong>${esc(patient.name)}</strong><br>Record ${esc(patient.id)}</p>
       <p>This will also delete their uploaded document records, visit notes,
       AI analyses, chat history and associated database data.</p>
       <p><strong>This action cannot be undone.</strong></p>
@@ -254,30 +253,35 @@ async function deletePatient(patientId, button) {
 }
 
 function drawList() {
-  const q = ($('#q')?.value || '').toLowerCase();
-  const r = P.filter(p => [p.name, p.phone, ...p.cond].join(' ').toLowerCase().includes(q));
-  $('#list').innerHTML = r.map(card).join('') ||
-    '<p class="empty">No patients match your search. Try a name, condition or phone number.</p>';
+  const target = $('#list');
+  if (!target) return;
+  const q = ($('#q')?.value || '').trim().toLowerCase();
+  const r = P.filter(p => [p.name, p.phone, p.id, ...p.cond].join(' ').toLowerCase().includes(q));
+  target.innerHTML = r.map(card).join('') || '<p class="empty">No matching patient records.</p>';
+  const count = $('#hs-patient-count');
+  if (count) count.textContent = `${r.length} of ${P.length} patient records`;
 }
 
 function home() {
-  $('#app').innerHTML = `<section class="wrap">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
-      <h1 class="h1">Patients</h1>
-      <button class="btn" data-act="logout">Logout</button>
-    </div>
-    <div class="bar">
-      <p class="sub">Each patient is a private workspace — their files, visit notes and an assistant that answers only from that record.</p>
-      <div class="tools">
-        <label class="search">${ic.search}<input id="q" type="search" placeholder="Search name, condition, phone" aria-label="Search patients"></label>
-        <button class="btn pri" data-act="new">${ic.plus} New patient</button>
-      </div>
-    </div>
+  $('#app').innerHTML = `<section class="wrap hs-patients">
+    <div class="hs-patient-heading"><div><h1 class="h1">Patients</h1><p class="sub">Manage private patient workspaces, reports and visit notes.</p></div>
+    <button class="btn pri" data-act="new">${ic.plus} New patient</button></div>
+    <div class="hs-patient-tools"><label class="search">${ic.search}<input id="q" type="search" placeholder="Search name, condition, phone or ID" aria-label="Search patients"></label><span id="hs-patient-count" role="status"></span></div>
     <div class="grid" id="list"></div>
-  </section>
-  <button class="fab" data-act="new" aria-label="New patient">+</button>`;
+  </section>`;
   drawList();
 }
+
+document.addEventListener('click', e => {
+  document.querySelectorAll('.hs-patient-menu[open]').forEach(menu => {
+    if (!menu.contains(e.target) || e.target.closest('[data-act="deletepatient"]')) menu.open = false;
+  });
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') document.querySelectorAll('.hs-patient-menu[open]').forEach(menu => {
+    menu.open = false; menu.querySelector('summary')?.focus();
+  });
+});
 
 /* ---------- Detail ---------- */
 
@@ -436,16 +440,13 @@ function detail(p) {
     ['files', 'Files', p.files.length], ['analytics', 'Analytics'], ['profile', 'Profile']
   ];
 
-  $('#app').innerHTML = `<section class="wrap">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px">
-      <a class="back" href="#/">${ic.back} All patients</a>
-      <button class="btn" data-act="logout">Logout</button>
-    </div>
+  $('#app').innerHTML = `<section class="wrap hs-patient-workspace">
+    <a class="back" href="#/patients">${ic.back} All patients</a>
     <div class="phead">
       <span class="av big ${tint(p)}">${ini(p.name)}</span>
       <div class="pinfo">
         <h1 class="nm">${esc(p.name)}</h1>
-        <p class="mut" style="margin:4px 0 0">${age(p.dob)} yrs · ${esc(p.sex)} · Blood ${esc(p.bg)} · Patient since ${fd(p.since)}</p>
+        <p class="mut" style="margin:4px 0 0">${esc([age(p.dob) === '—' ? 'Age unknown' : `${age(p.dob)} yrs`, p.sex !== 'Not specified' ? p.sex : '', p.bg && !['Unknown', 'Not specified'].includes(p.bg) ? `Blood ${p.bg}` : '', `Record ${String(p.id).slice(0,8)}`, `Patient since ${fd(p.since)}`].filter(Boolean).join(' · '))}</p>
       </div>
       <div class="acts">
         <button class="btn" data-act="upload">${ic.up} Upload files</button>
@@ -469,7 +470,7 @@ function detail(p) {
 
 const row = s => `<button class="src" data-act="src" data-id="${esc(s.id)}" data-k="${esc(s.kind)}">
   <span class="bdg">${esc(s.kind)}</span>
-  <span class="sbody"><b>${esc(s.name)}</b><span>${esc(s.sub)} · ${fd(s.date)}</span>${s.kind !== "NOTE" ? statusMarkup(s) : ""}</span>
+  <span class="sbody"><b title="${esc(s.name)}">${esc(s.name)}</b><span>${esc(s.sub)} · ${fd(s.date)}</span>${s.kind !== "NOTE" ? statusMarkup(s) : ""}</span>
 </button>`;
 
 function pane(p, S) {
@@ -516,9 +517,7 @@ if (p.tab === 'ask') {
     return `<div class="box" style="margin-top:24px">
       ${p.files.map(f => `<div class="frow">
         <span class="bdg">${esc(f.ext)}</span>
-        <b style="font-weight:500;overflow-wrap:anywhere">${esc(f.name)}</b>
-        <span class="meta">${esc(f.type)} · ${fd(f.date)}</span>
-        <span class="meta">${esc(f.size)}</span><span class="hs-file-states">${statusMarkup(f)}${extractionMarkup(f)}</span>
+        <div class="hs-file-info"><b>${esc(f.name)}</b><div class="meta">${esc(f.type)} · Uploaded ${fd(f.date)} · ${esc(f.size)}</div></div><div class="hs-file-states">${statusMarkup(f)}${extractionMarkup(f)}</div><div class="hs-file-actions">
         ${f.can_retry || retrying.has(f.id) ? `<button class="btn" data-act="retryindex" data-id="${esc(f.id)}" ${retrying.has(f.id) ? "disabled" : ""}>${retrying.has(f.id) ? "Retrying…" : "Retry indexing"}</button>` : ""}
         <button class="btn" data-act="analyze" data-id="${esc(f.id)}">Analyze</button>
         <button class="btn" data-act="history" data-id="${esc(f.id)}">History</button>
@@ -528,9 +527,9 @@ if (p.tab === 'ask') {
           data-id="${esc(f.id)}"
           ${['pending', 'indexing'].includes(f.indexing_status) || retrying.has(f.id) || extracting.has(f.id) || ['queued','processing'].includes(f.extraction_status) ? 'disabled' : ''}>
           Delete
-        </button>
+        </button></div>
       </div>`).join('') || '<p class="mut">No files yet.</p>'}
-      <div class="drop">Drag files here or <button class="btn" data-act="upload" style="margin-left:6px">Tap to upload</button></div>
+      <div class="drop">Add documents <button class="btn" data-act="upload" style="margin-left:6px">Tap to upload</button></div>
     </div>`;
   }
 
@@ -1001,7 +1000,7 @@ const foot = ok => `<footer>
 
 function newPatient() {
   open(`<header><h2>New patient</h2>
-    <p class="mut">Basic information starts the record. Everything here is searchable by the assistant.</p></header>
+    <p class="mut">Create a private demo patient record. Use fictional information only.</p></header>
     <div class="body">
       <div class="gh">Identity</div>
       <div class="f"><label>Full name *<input id="nm" placeholder="e.g. Anita Sharma" required><span class="err" id="nme"></span></label></div>
@@ -1017,9 +1016,9 @@ function newPatient() {
       <div class="gh">Medical baseline</div>
       <div class="f c2">${fld('al', 'Allergies', 'Comma separated, or “None known”')}${fld('co', 'Chronic conditions', 'Comma separated')}</div>
       <div class="f"><label>Current medications<textarea id="me" rows="3" placeholder="One per line — name, dose, frequency"></textarea></label></div>
-      <div class="f c2">${fld('dc', 'Primary physician')}<label>Initial documents (optional)<input id="fl" type="file" multiple></label></div>
-      <p class="note">Only upload documents you have consent to store.</p>
-    </div>${foot(['create', 'Create patient'])}`);
+      <div class="f c2">${fld('dc', 'Primary physician')}<label>Initial documents (optional)<input id="fl" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" multiple></label></div>
+      <p class="note">Upload fictional demo documents only (PDF, JPEG, PNG or WEBP; up to 10 MB each).</p>
+    </div>${foot(['create', 'Create patient'])}`, 'hs-patient-form');
 }
 
 
@@ -1042,7 +1041,7 @@ function editPatient(p) {
       <div class="f c2">${fld('pal', 'Allergies', 'Comma separated')}${fld('pco', 'Chronic conditions', 'Comma separated')}</div>
       <div class="f"><label>Current medications<textarea id="pme" rows="3" placeholder="One medication per line"></textarea></label></div>
       <div class="f">${fld('pdc', 'Primary physician')}</div>
-    </div>${foot(['updatepatient', 'Save changes'])}`);
+    </div>${foot(['updatepatient', 'Save changes'])}`, 'hs-patient-form');
 
   const values = {
     pnm: p.name,
@@ -1071,8 +1070,9 @@ function addNote(p) {
     <div class="body">
       <div class="f c2">${fld('nd', 'Date', '', 'date')}${fld('nt', 'Title', 'e.g. Follow-up')}</div>
       <div class="f">${fld('ndr', 'Doctor', p.doc)}<label>Notes<textarea id="nb" rows="5"></textarea></label></div>
-    </div>${foot(['savenote', 'Save note'])}`);
-  $('#nd').value = '2026-11-23';
+    </div>${foot(['savenote', 'Save note'])}`, 'hs-note-form');
+  const today = new Date();
+  $('#nd').value = `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`;
 }
 
 function editNote(p, noteId) {
@@ -1087,7 +1087,7 @@ function editNote(p, noteId) {
     <div class="body">
       <div class="f c2">${fld('nd', 'Date', '', 'date')}${fld('nt', 'Title', 'Visit title')}</div>
       <div class="f">${fld('ndr', 'Doctor', '')}<label>Notes<textarea id="nb" rows="5"></textarea></label></div>
-    </div>${foot(['updatenote', 'Update note'])}`);
+    </div>${foot(['updatenote', 'Update note'])}`, 'hs-note-form');
 
   $('#nd').value = note.date || '';
   $('#nt').value = note.title || '';
@@ -1098,10 +1098,10 @@ function editNote(p, noteId) {
 function upload() {
   open(`<header><h2>Upload files</h2></header>
     <div class="body"><div class="f">
-      <label>Document type<select id="ut"><option>Lab report</option><option>Prescription</option><option>Imaging</option><option>Other</option></select></label>
-      <label>Files<input id="uf" type="file" multiple></label>
-    </div><p class="note">Only upload documents you have consent to store.</p></div>
-    ${foot(['savefiles', 'Upload'])}`);
+
+      <label>Choose documents<input id="uf" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" multiple></label>
+    </div><p class="note">Fictional demo documents only. PDF, JPEG, PNG or WEBP; up to 10 MB each.</p></div>
+    ${foot(['savefiles', 'Upload'])}`, 'hs-upload-form');
 }
 
 /* ---------- Secure document preview ---------- */
@@ -1281,71 +1281,78 @@ async function apiRequest(path, options = {}) {
   return result;
 }
 
-function showAuth(mode = 'login') {
+let authBusy = false;
+function showAuth(mode = 'login', emailValue = '', notice = '') {
   const signup = mode === 'signup';
-  $('#app').innerHTML = '';
-
-  open(`<header><h2>${signup ? 'Create your account' : 'Welcome to Patient Workspace'}</h2>
-    <p class="mut">${signup ? 'Create an account to access your private patient workspace.' : 'Sign in to access your patient records.'}</p></header>
-    <form id="authForm"><div class="body">
-      <div class="f"><label>Email address<input id="authEmail" type="email" placeholder="you@example.com" required></label></div>
-      <div class="f"><label>Password<input id="authPassword" type="password" placeholder="Enter your password" minlength="8" required></label></div>
-      <p class="err" id="authError"></p><p class="note">Demo project — use fictional patient data only.</p>
-    </div>
-    <footer><button class="btn" type="button" id="authToggle">${signup ? 'Back to login' : 'Create account'}</button>
-    <button class="btn pri" type="submit" id="authSubmit">${signup ? 'Sign up' : 'Login'}</button></footer></form>`);
-
-  $('#authToggle').addEventListener('click', () => showAuth(signup ? 'login' : 'signup'));
-
-  $('#authForm').addEventListener('submit', async event => {
+  close();
+  document.body.classList.add('hs-auth-page');
+  $('#app').innerHTML = `<section class="hs-auth-layout">
+    <aside class="hs-auth-brand"><div class="hs-auth-logo"><span class="logo">+</span> HealthSphere</div>
+      <div><h1>Healthcare intelligence, simplified.</h1><p>Patient records, medical reports and AI-powered insights in one workspace.</p>
+      <ul><li>Private patient workspaces</li><li>Medical report analytics</li><li>AI-powered document assistant</li></ul></div>
+      <small>Demo project · Fictional patient data only</small></aside>
+    <div class="hs-auth-main"><form id="authForm" class="hs-auth-form">
+      <h2>${signup ? 'Create your account' : 'Welcome back'}</h2>
+      <p class="mut">${signup ? 'Create your private HealthSphere workspace.' : 'Sign in to your HealthSphere workspace.'}</p>
+      <label for="authEmail">Email address</label><input id="authEmail" type="email" autocomplete="email" placeholder="you@example.com" required>
+      <label for="authPassword">Password</label><div class="hs-auth-password"><input id="authPassword" type="password" autocomplete="${signup ? 'new-password' : 'current-password'}" placeholder="Enter your password" minlength="8" maxlength="128" required><button type="button" id="authReveal" aria-label="Show password" title="Show password"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/><path class="hs-eye-slash" d="M3 3l18 18"/></svg></button></div>
+      ${signup ? '<small class="mut">Use at least 8 characters.</small>' : ''}
+      <p id="authError" class="err" role="alert"></p><p id="authNotice" role="status"></p>
+      <button class="btn pri" type="submit" id="authSubmit">${signup ? 'Create account' : 'Sign in'}</button>
+      <div class="hs-auth-switch">${signup ? 'Already have an account?' : 'New to HealthSphere?'} <button type="button" id="authToggle">${signup ? 'Sign in' : 'Create an account'}</button></div>
+      <small class="mut">Demo only. Do not enter real patient data.</small>
+    </form></div></section>`;
+  window.scrollTo(0, 0);
+  $('#authEmail').value = emailValue;
+  $('#authNotice').textContent = notice;
+  $('#authReveal').addEventListener('click', () => {
+    const input = $('#authPassword'), reveal = $('#authReveal');
+    const visible = input.type === 'password';
+    input.type = visible ? 'text' : 'password';
+    reveal.classList.toggle('is-visible', visible);
+    reveal.setAttribute('aria-label', visible ? 'Hide password' : 'Show password');
+    reveal.title = visible ? 'Hide password' : 'Show password';
+  });
+  $('#authToggle').addEventListener('click', () => {
+    if (!authBusy) showAuth(signup ? 'login' : 'signup', $('#authEmail').value);
+  });
+  const form = $('#authForm');
+  form.addEventListener('submit', async event => {
     event.preventDefault();
-    const email = $('#authEmail').value.trim();
-    const password = $('#authPassword').value;
-    const submitButton = $('#authSubmit');
-    const errorElement = $('#authError');
-    submitButton.disabled = true;
-    submitButton.textContent = 'Please wait...';
+    if (authBusy) return;
+    const email = $('#authEmail').value.trim(), password = $('#authPassword').value;
+    const submit = $('#authSubmit'), toggle = $('#authToggle'), errorElement = $('#authError');
+    authBusy = true;
+    submit.disabled = toggle.disabled = true;
+    submit.textContent = 'Please wait…';
     errorElement.textContent = '';
-
     try {
       if (signup) {
-        const result = await apiRequest('/api/auth/signup', {
-          method: 'POST', body: JSON.stringify({ email, password })
-        });
-        showAuth('login');
-        toast(result.message || 'Signup submitted successfully');
+        const result = await apiRequest('/api/auth/signup', {method:'POST', body:JSON.stringify({email,password})});
+        showAuth('login', email, result.message || 'Account request submitted. Check your email if confirmation is required.');
         return;
       }
-
-      const result = await apiRequest('/api/auth/login', {
-        method: 'POST', body: JSON.stringify({ email, password })
-      });
+      const result = await apiRequest('/api/auth/login', {method:'POST', body:JSON.stringify({email,password})});
+      if (!result.access_token) throw new Error('Login did not return a session.');
       authToken = result.access_token;
-      authUser = result.user;
-      sessionStorage.setItem('hs_access_token', authToken);
-      close();
-
       try {
         authUser = await apiRequest('/api/auth/me');
         P.splice(0, P.length);
         await loadPatients();
-        toast('Login successful');
-        route();
+        sessionStorage.setItem('hs_access_token', authToken);
       } catch (error) {
-        console.error('Login initialization failed:', error);
-        authToken = '';
-        authUser = null;
+        authToken = ''; authUser = null; P.splice(0, P.length);
         sessionStorage.removeItem('hs_access_token');
-        toast('Unable to load your records');
-        showAuth('login');
+        throw new Error('Unable to initialize your workspace. Please try again.');
       }
+      history.replaceState(null, '', '#/dashboard');
+      route();
+      toast('Login successful');
     } catch (error) {
-      errorElement.textContent = error.message;
+      if (form.isConnected) errorElement.textContent = error.message;
     } finally {
-      if ($('#authSubmit')) {
-        $('#authSubmit').disabled = false;
-        $('#authSubmit').textContent = signup ? 'Sign up' : 'Login';
-      }
+      authBusy = false;
+      if (form.isConnected) { submit.disabled = toggle.disabled = false; submit.textContent = signup ? 'Create account' : 'Sign in'; }
     }
   });
 }
@@ -1382,7 +1389,7 @@ function logout() {
   authToken = '';
   authUser = null;
   sessionStorage.removeItem('hs_access_token');
-  location.hash = '#/';
+  history.replaceState(null, '', '#/');
   route();
 }
 
@@ -1403,19 +1410,23 @@ async function route() {
   const currentRequest = ++routeRequestId;
 
   if (!authToken) {
-    showAuth('login');
+    hsShell(null);
+    if (!$('#authForm')) showAuth('login');
     return;
   }
 
+  document.body.classList.remove('hs-auth-page');
   const match = location.hash.match(/^#\/patient\/([^/]+)/);
+  hsShell(match || location.hash === "#/patients" ? "patients" : "dashboard");
   if (!match) {
-    home();
+    if (location.hash === "#/patients") home();
+    else hsDashboard();
     scrollTo(0, 0);
     return;
   }
 
   const patientId = decodeURIComponent(match[1]);
-  $('#app').innerHTML = `<section class="wrap"><a class="back" href="#/">${ic.back} All patients</a>
+  $('#app').innerHTML = `<section class="wrap"><a class="back" href="#/patients">${ic.back} All patients</a>
     <div class="box" style="margin-top:24px;text-align:center;padding:40px"><p class="mut">Loading patient record...</p></div></section>`;
 
   try {
@@ -1427,9 +1438,9 @@ async function route() {
   } catch (error) {
     console.error('Unable to load patient details:', error);
     if (currentRequest !== routeRequestId) return;
-    $('#app').innerHTML = `<section class="wrap"><a class="back" href="#/">${ic.back} All patients</a>
+    $('#app').innerHTML = `<section class="wrap"><a class="back" href="#/patients">${ic.back} All patients</a>
       <div class="box" style="margin-top:24px"><h2>Unable to load patient</h2>
-      <p class="mut">${esc(error.message)}</p><button class="btn pri" onclick="location.hash='#/'">Return to patients</button></div></section>`;
+      <p class="mut">${esc(error.message)}</p><button class="btn pri" onclick="location.hash='#/patients'">Return to patients</button></div></section>`;
     toast('Unable to load patient record');
   }
 }
@@ -1555,7 +1566,7 @@ document.addEventListener('click', e => {
         await loadPatients();
         const newPatientRecord = P.find(patient => patient.id === String(result.patient.id));
         close();
-        location.hash = newPatientRecord ? '#/patient/' + newPatientRecord.id : '#/';
+        location.hash = newPatientRecord ? '#/patient/' + newPatientRecord.id : '#/patients';
         toast('Patient created successfully');
       } catch (error) {
         console.error('Patient creation failed:', error);
@@ -1736,7 +1747,6 @@ document.addEventListener('click', e => {
       const uploadToken = authToken;
       const uploadedFiles = [];
       const failedFiles = [];
-      const documentType = $('#ut').value;
 
       for (const f of fs) {
         if (authToken !== uploadToken || curr() !== p) break;

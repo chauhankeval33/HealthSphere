@@ -1,3 +1,4 @@
+from backend.api.dashboard import router as dashboard_router
 import logging
 
 from fastapi import FastAPI, Request
@@ -118,3 +119,6 @@ def health_check():
         "status": "healthy",
         "application": "HealthSphere",
     }
+
+
+app.include_router(dashboard_router)
