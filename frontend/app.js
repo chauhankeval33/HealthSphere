@@ -1815,6 +1815,7 @@ initializeApp();
 async function loadAnalytics(p) {
   const host = $('#analyticsPane'), token = authToken;
   const periodValue=$('#haPeriod')?.value || "all", categoryValue=$('#haCategory')?.value || "";
+  const savedFilters = {metric:$('#haMetric')?.value||'', from:$('#haFrom')?.value||'', to:$('#haTo')?.value||''};
   const request = Symbol(); p.analyticsRequest=request;
   if (!host) return;
   const active = () => p.analyticsRequest===request && host.isConnected && authToken === token && curr()?.id === p.id && p.tab === 'analytics';
@@ -1833,17 +1834,26 @@ async function loadAnalytics(p) {
     rows = rows.filter(r => r.patient_id === p.id && r.review_status !== 'rejected' && typeof r.value === 'number' && Number.isFinite(r.value) && /^\d{4}-\d{2}-\d{2}$/.test(r.observation_date) && Number.isFinite(Date.parse(r.observation_date)));
     if (!active()) return;
     host.classList.remove('box');
-    host.innerHTML = `<div class="box ha-head"><div><h2>Health analytics</h2><p class="mut">Measurements across medical reports</p></div><div class="ha-controls"><label><span>Period</span><select id="haPeriod"><option value="3">Last 3 months</option><option value="6">Last 6 months</option><option value="12">Last 12 months</option><option value="all" selected>All records</option></select></label><label><span>Category</span><select id="haCategory"><option value="">All categories</option></select></label><button class="btn" id="haRefresh">Refresh</button></div></div><div id="haResults"></div><p class="note">Unverified extracted measurements; verify against original reports. Missing readings are not estimated.</p>`;
+    host.innerHTML = `<div class="box ha-head"><div><h2>Health analytics</h2><p class="mut">Measurements across medical reports</p></div><div class="ha-controls"><label><span>Period</span><select id="haPeriod"><option value="3">Last 3 months</option><option value="6">Last 6 months</option><option value="12">Last 12 months</option><option value="all" selected>All records</option><option value="custom">Custom dates</option></select></label><label><span>Category</span><select id="haCategory"><option value="">All categories</option></select></label><label><span>Measurement</span><select id="haMetric"><option value="">All measurements</option></select></label><button class="btn" id="haRefresh">Refresh</button></div><div id="haDates" class="ha-controls" hidden><label><span>From</span><input type="date" id="haFrom"></label><label><span>To</span><input type="date" id="haTo"></label></div></div><div id="haResults"></div><p class="note">Unverified extracted measurements; verify against original reports. Missing readings are not estimated.</p>`;
     const category = $('#haCategory', host);
     for (const name of [...new Set(rows.map(r => r.category))].sort()) { const opt = document.createElement('option'); opt.value = name; opt.textContent = String(name).replace(/_/g," ").replace(/^./,c=>c.toUpperCase()); category.append(opt); }
     $('#haPeriod',host).value=periodValue;
     if([...category.options].some(o=>o.value===categoryValue)) category.value=categoryValue;
+    const metric=$('#haMetric',host), from=$('#haFrom',host), to=$('#haTo',host);
+    for(const r of rows){const key=['systolic_bp','diastolic_bp'].includes(r.metric_code)?'bp':r.metric_code;if([...metric.options].some(o=>o.value===key))continue;const o=document.createElement('option');o.value=key;o.textContent=key==='bp'?'Blood pressure':r.metric_name;metric.append(o);}
+    metric.value=savedFilters.metric;from.value=savedFilters.from;to.value=savedFilters.to;
     let page = 0;
+    const pageSize = 5;
     const render = () => {
       if (!active()) return;
       const period = $('#haPeriod', host).value;
-      const cutoff = new Date(); cutoff.setUTCMonth(cutoff.getUTCMonth() - Number(period));
-      const selected = rows.filter(r => (!category.value || r.category === category.value) && (period === 'all' || r.observation_date >= cutoff.toISOString().slice(0,10)));
+      $('#haDates',host).hidden=period!=='custom';
+      const now=new Date(), today=now.toISOString().slice(0,10);
+      const cutoff=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()-Number(period||0),1));
+      if(period!=='all'&&period!=='custom') cutoff.setUTCDate(Math.min(now.getUTCDate(),new Date(Date.UTC(cutoff.getUTCFullYear(),cutoff.getUTCMonth()+1,0)).getUTCDate()));
+      const lower=period==='custom'?from.value:period==='all'?'':cutoff.toISOString().slice(0,10), upper=period==='custom'?to.value:period==='all'?'':today;
+      if(lower&&upper&&lower>upper){$('#haResults',host).innerHTML='<p role="alert">Start date must be on or before end date.</p>';return;}
+      const selected=rows.filter(r=>(!category.value||r.category===category.value)&&(!metric.value||r.metric_code===metric.value||(metric.value==='bp'&&['systolic_bp','diastolic_bp'].includes(r.metric_code)))&&(!lower||r.observation_date>=lower)&&(!upper||r.observation_date<=upper));
       const groups = new Map();
       for (const r of selected) { const key = JSON.stringify([r.metric_code,r.unit]); if (!groups.has(key)) groups.set(key,[]); groups.get(key).push(r); }
       const ordered = [...groups.values()].map(g=>g.sort((a,b)=>a.observation_date.localeCompare(b.observation_date)));
@@ -1872,14 +1882,16 @@ async function loadAnalytics(p) {
       }).join('');
       const charts=displays.map(g=>`<article class="box ha-chart"><h3>${paired.has(g)?'Blood pressure':esc(g[0].metric_name)} trend</h3><p class="mut">${esc(g[0].unit)} · Recorded readings</p>${analyticsPlot(g,paired.get(g))}</article>`).join('');
       const sorted=[...selected].sort((a,b)=>b.observation_date.localeCompare(a.observation_date)||a.metric_name.localeCompare(b.metric_name)||String(a.id).localeCompare(String(b.id)));
-      const pages=Math.max(1,Math.ceil(sorted.length/10));page=Math.min(page,pages-1);
-      const table=sorted.slice(page*10,page*10+10).map(r=>`<tr><td>${fd(r.observation_date)}</td><td>${esc(r.metric_name)}</td><td>${esc(r.value)} ${esc(r.unit)}</td><td><span class="ha-review">${esc(({ai_extracted:'Unverified',verified:'Verified'})[r.review_status]||'Review pending')}</span></td><td><details><summary>${esc(p.files.find(f=>String(f.id)===String(r.document_id))?.name||'Source report')} · Page ${esc(r.source_page)}</summary><p class="ha-evidence">${esc(r.source_text)}</p><button class="btn" data-act="cite" data-id="${esc(r.document_id)}">Open report</button></details></td></tr>`).join('');
+      const pages=Math.max(1,Math.ceil(sorted.length/pageSize));page=Math.min(page,pages-1);
+      const table=sorted.slice(page*pageSize,(page+1)*pageSize).map(r=>`<tr><td>${fd(r.observation_date)}</td><td>${esc(r.metric_name)}</td><td>${esc(r.value)} ${esc(r.unit)}</td><td><span class="ha-review">${esc(({ai_extracted:'Unverified',verified:'Verified'})[r.review_status]||'Review pending')}</span></td><td><details><summary>Report · Page ${esc(r.source_page)}</summary><p class="ha-source-name">${esc(p.files.find(f=>String(f.id)===String(r.document_id))?.name||'Source report')}</p><p class="ha-evidence">${esc(r.source_text)}</p><button class="btn" data-act="cite" data-id="${esc(r.document_id)}">Open report</button></details></td></tr>`).join('');
       const resultHost=$('#haResults',host);
-      resultHost.innerHTML=selected.length?`<p class="ha-count mut">${selected.length} measurements · ${new Set(selected.map(r=>r.document_id)).size} source reports</p><div class="ha-grid">${cards}</div><div class="ha-charts">${charts}</div><div class="box"><h3>Measurement history</h3><div class="ha-table"><table><thead><tr><th>Date</th><th>Measurement</th><th>Value</th><th>Review</th><th>Evidence</th></tr></thead><tbody>${table}</tbody></table></div><div class="ha-pagination"><span class="mut">${page*10+1}–${Math.min((page+1)*10,sorted.length)} of ${sorted.length}</span><button class="btn" id="haPrev" ${page===0?'disabled':''}>Previous</button><button class="btn" id="haNext" ${page===pages-1?'disabled':''}>Next</button></div></div>`:'<div class="box"><h3>No measurements available</h3><p class="mut">No extracted observations match these filters. Reports must be extracted before analytics appear.</p></div>';
+      resultHost.innerHTML=selected.length?`<p class="ha-count mut">${selected.length} measurements · ${new Set(selected.map(r=>r.document_id)).size} source reports</p><div class="ha-grid">${cards}</div><div class="ha-charts">${charts}</div><div class="box ha-history"><h3>Measurement history</h3><p class="mut ha-history-caption">Newest first · 5 readings per page</p><div class="ha-table"><table><thead><tr><th>Date</th><th>Measurement</th><th>Value</th><th>Review</th><th>Evidence</th></tr></thead><tbody>${table}</tbody></table></div><div class="ha-pagination"><span class="mut">${page*pageSize+1}–${Math.min((page+1)*pageSize,sorted.length)} of ${sorted.length}</span><button class="btn" id="haPrev" ${page===0?'disabled':''}>Previous</button><button class="btn" id="haNext" ${page===pages-1?'disabled':''}>Next</button></div></div>`:'<div class="box"><h3>No measurements available</h3><p class="mut">No extracted observations match these filters. Reports must be extracted before analytics appear.</p></div>';
+      if(selected.length) mountPatientCharts(resultHost,displays,paired,p);
       if(selected.length){$('#haPrev',host).onclick=()=>{page--;render();};$('#haNext',host).onclick=()=>{page++;render();};}
 
     };
     $('#haPeriod',host).addEventListener('change',()=>{page=0;render();}); category.addEventListener('change',()=>{page=0;render();});
+    for(const control of [metric,from,to])control.addEventListener('change',()=>{page=0;render();});
     $('#haRefresh',host).addEventListener('click',()=>loadAnalytics(p)); render();
   } catch (error) { if (active()) { host.innerHTML = '<div class="box"><h3>Unable to load analytics</h3><p class="mut">Please retry or sign in again.</p><button class="btn" id="haRetry">Retry</button></div>'; $('#haRetry',host).onclick=()=>loadAnalytics(p); } }
 }
@@ -1907,4 +1919,23 @@ function analyticsPlot(rows, secondary) {
   const dates=[...new Set(all.map(r=>r.observation_date))].sort();
   const labels=dates.filter((_,i)=>i===0||i===dates.length-1|| (dates.length<=6)).map(date=>`<text x="${x({observation_date:date})}" y="194" text-anchor="middle">${esc(formatDate(date))}</text>`).join('');
   return `<svg class="ha-plot" viewBox="0 0 480 210" role="img" aria-label="Recorded ${esc(rows[0].metric_name)} measurements">${ticks}${draw(rows,'var(--p)')}${secondary?draw(secondary,'var(--bluink)'):''}${labels}</svg>${secondary?'<div class="ha-legend"><span>● Systolic</span><span>● Diastolic</span></div>':''}<small class="mut">Recorded readings only · No estimated values${rows[0].metric_code==='hba1c'?' · Dashed line connects recorded readings only':''}</small>`;
+}
+
+/* Interactive enhancement; retain the accessible SVG if ECharts is unavailable. */
+function mountPatientCharts(host,groups,paired,p){
+  if(!window.echarts)return;
+  host.querySelectorAll('.ha-chart').forEach((card,i)=>{
+    const g=groups[i], secondary=paired.get(g), fallback=card.querySelector('.ha-plot');
+    const el=document.createElement('div');el.className='ha-interactive';el.setAttribute('role','img');el.setAttribute('aria-label',`${g[0].metric_name} recorded trend; exact readings in measurement history`);fallback.before(el);
+    let chart, resize, observer;
+    const cleanup=()=>{resize?.disconnect();observer?.disconnect();chart?.dispose();};
+    try{
+      chart=echarts.init(el);
+      const series=[g,...(secondary?[secondary]:[])].map((rows,j)=>({name:secondary?(j?'Diastolic':'Systolic'):rows[0].metric_name,type:new Set(rows.map(r=>r.observation_date)).size===rows.length?'line':'scatter',symbolSize:7,showSymbol:true,smooth:false,connectNulls:false,lineStyle:{type:rows[0].metric_code==='hba1c'?'dashed':'solid'},data:rows.map(r=>({value:[Date.parse(r.observation_date),r.value],date:r.observation_date,unit:r.unit,source:p.files.find(f=>String(f.id)===String(r.document_id))?.name||'Source report',page:r.source_page}))}));
+      chart.setOption({useUTC:true,color:['#0F7B6C','#6366F1'],animation:false,grid:{left:12,right:18,top:secondary?30:12,bottom:42,containLabel:true},legend:{show:!!secondary,textStyle:{fontSize:12}},tooltip:{trigger:'item',renderMode:'richText',confine:true,formatter:item=>`${item.seriesName}\n${item.data.date}: ${item.value[1]} ${item.data.unit}\n${item.data.source} · Page ${item.data.page}`},xAxis:{type:'time',axisLabel:{hideOverlap:true,fontSize:11,formatter:'{dd} {MMM}'}},yAxis:{type:'value',scale:true,axisLabel:{fontSize:11},splitLine:{lineStyle:{color:'#E2E8F0',type:'dashed'}}},dataZoom:[{type:'slider',height:16,bottom:8,filterMode:'none',showDetail:false}],series});
+      fallback.hidden=true;fallback.style.display='none';const legend=card.querySelector('.ha-legend');if(legend)legend.style.display='none';
+      resize=new ResizeObserver(()=>chart.resize());resize.observe(el);
+      observer=new MutationObserver(()=>{if(!el.isConnected)cleanup();});observer.observe(document.body,{childList:true,subtree:true});
+    }catch(e){cleanup();el.remove();fallback.hidden=false;fallback.style.display='';const legend=card.querySelector('.ha-legend');if(legend)legend.style.display='';}
+  });
 }
