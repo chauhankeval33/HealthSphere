@@ -2,7 +2,7 @@
 
 ## Backend — Render
 
-Deploy the repository using its Dockerfile. The container uses Python 3.12 slim, installs native Tesseract and Python dependencies, and starts Uvicorn on `0.0.0.0` using `PORT` (default 10000). Configure Supabase and Gemini credentials in Render environment variables, and set `FRONTEND_ORIGIN=https://healthsphere-frontend.vercel.app` for the existing demo. Verify `/docs` and authenticated API requests after deployment.
+Deploy the repository using its Dockerfile. The container uses Python 3.12 slim, installs native Tesseract and Python dependencies, and starts Uvicorn on `0.0.0.0` using `PORT` (default 10000). Configure Supabase and Gemini credentials, including backend-only `HEALTHSPHERE_ANALYTICS_SERVER_KEY`, in Render environment variables, and set `FRONTEND_ORIGIN=https://healthsphere-frontend.vercel.app` for the existing demo. Verify `/docs` and authenticated API requests after deployment.
 
 ## Frontend — Vercel
 
@@ -14,4 +14,12 @@ For a fresh project, follow `supabase/README.md` and apply migrations in order. 
 
 ## Release checks
 
-Check `git diff --check`, backend imports, deployment status, authentication, document upload/indexing, citations and deletion. Avoid destructive tests against shared production data. Free hosting may introduce cold starts; in-process indexing can be interrupted. No automated CI or fresh-environment migration execution is established by the supplied project listing.
+Check `git diff --check`, backend imports, deployment status, authentication, document upload/indexing, citations and deletion. Avoid destructive tests against shared production data. Free hosting may introduce cold starts; in-process indexing can be interrupted. The proposed CI workflow runs local-style unit tests; verify its actual GitHub Actions result. Fresh-environment migration execution remains unverified.
+
+## Current production
+
+- Frontend: https://healthsphere-frontend.vercel.app
+- Backend (Oregon): https://healthsphere-api-v23.onrender.com
+- Database: existing Supabase project; migrations through 10.
+
+The December 3 migration followed a Gemini regional API error on the previous Singapore service. Fresh indexing and extraction succeeded on the new service. This does not guarantee future provider availability. Keep model dimensions unchanged. Verify frontend network requests, login, dashboard, analytics, fresh upload, readiness, extraction and citations after deployment.
