@@ -30,24 +30,6 @@ textarea{resize:vertical}
 .btn.pri{background:var(--p);border-color:var(--p);color:#fff}
 .btn.pri:hover{background:var(--pd)}
 .tools .btn{flex:none}
-.grid{display:grid;gap:16px;grid-template-columns:1fr}
-@media(min-width:640px){.grid{grid-template-columns:repeat(2,1fr)}}
-@media(min-width:1024px){.grid{grid-template-columns:repeat(3,1fr);gap:24px}}
-@media(min-width:1280px){.grid{grid-template-columns:repeat(4,1fr)}}
-.card{background:#fff;border:1px solid var(--line);border-radius:20px;padding:24px;display:flex;flex-direction:column;gap:16px;transition:box-shadow .2s}
-.card:hover{box-shadow:0 10px 30px rgba(15,123,108,.12)}
-.who{display:flex;gap:14px;align-items:center}
-.who b{font-family:"Space Grotesk";font-size:20px;font-weight:500}
-.who .mut{font-size:14px}
-.cond{margin:0;flex:1}
-.foot{border-top:1px solid var(--line);padding-top:16px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;font-size:14px;color:var(--mut)}
-.av{flex:none;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;font-weight:600;background:var(--tint);color:#0b5f53;font-size:16px}
-.card .av{width:56px;height:56px}
-.t1{background:#E8EEFB;color:#1E3A8A}.t2{background:#FCEBDD;color:#8A4B0F}.t3{background:#EFE9FB;color:#5b21b6}
-.av.big{width:clamp(56px,9vw,110px);height:clamp(56px,9vw,110px);border-radius:clamp(16px,2.4vw,28px);font-size:clamp(20px,3.4vw,40px)}
-.empty{grid-column:1/-1;text-align:center;color:var(--mut);padding:48px 0}
-.fab{display:none}
-@media(max-width:639px){.fab{display:grid;position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));width:56px;height:56px;border-radius:16px;background:var(--p);color:#fff;border:0;font-size:28px;place-items:center;box-shadow:0 8px 20px rgba(0,0,0,.25);z-index:15}}
 /* detail */
 .back{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-weight:500;color:var(--mut)}
 .phead{display:flex;flex-wrap:wrap;align-items:center;gap:16px;margin:12px 0 24px}
@@ -113,103 +95,12 @@ textarea{resize:vertical}
 .tl summary small{font-weight:400;color:var(--mut)}
 .tl p{margin:12px 0 0;color:#33403d}
 
-/* Patient file cards - compact horizontal layout */
-.frow{
-  display:flex;
-  align-items:center;
-  gap:14px;
-  padding:12px 0;
-  border-bottom:1px solid var(--line);
-  min-width:0;
-}
-
-.frow > .bdg{
-  flex:0 0 40px;
-}
-
-.frow > b{
-  flex:0 1 auto;
-  min-width:100px;
-  max-width:300px;
-  overflow:hidden;
-  text-overflow:ellipsis;
-  white-space:nowrap;
-  font-weight:500;
-}
-
-.frow > .meta{
-  flex:0 0 auto;
-  font-size:14px;
-  color:var(--mut);
-  white-space:nowrap;
-}
-
-.frow > button[data-act="history"],
-.frow > button[data-act="src"],
-.frow > button[data-act="analyze"]{
-  flex:0 0 auto;
-  width:auto;
-  min-width:0;
-  min-height:40px;
-  padding:0 14px;
-  border:1px solid #cfd5d3;
-  border-radius:12px;
-  background:#fff;
-  font-weight:600;
-  display:inline-flex;
-  align-items:center;
-  justify-content:center;
-  white-space:nowrap;
-}
-
-.frow > button[data-act="history"]{
-  margin-left:auto;
-}
-
-.frow > button[data-act="history"]:hover,
-.frow > button[data-act="src"]:hover,
-.frow > button[data-act="analyze"]:hover{
-  background:var(--tint);
-  border-color:var(--tline);
-}
-
-/* Allow horizontal scrolling rather than breaking the row on smaller screens */
-@media(max-width:900px){
-  .frow{
-    overflow-x:auto;
-    scrollbar-width:thin;
-    padding-bottom:12px;
-  }
-  .frow > b{
-    max-width:220px;
-  }
-}
-
-/* Compact button spacing on very narrow screens */
-@media(max-width:560px){
-  .frow{
-    gap:8px;
-  }
-  .frow > button[data-act="history"],
-  .frow > button[data-act="src"],
-  .frow > button[data-act="analyze"]{
-    min-height:38px;
-    padding:0 10px;
-    font-size:13px;
-  }
-  .frow > b{
-    max-width:160px;
-  }
-}
-
-.drop{border:2px dashed var(--tline);background:var(--tint);border-radius:16px;padding:24px;text-align:center;margin-top:16px;color:#0b5f53}
 .pg{display:grid;gap:16px;margin-top:24px}
 @media(min-width:768px){.pg{grid-template-columns:repeat(2,1fr)}}
 .pg .box{margin:0}
 .kv{display:grid;grid-template-columns:120px 1fr;gap:6px 12px;margin:0}
 .kv dt{color:var(--mut)}.kv dd{margin:0;overflow-wrap:anywhere}
 /* overlay */
-.ov{position:fixed;inset:0;z-index:50;background:rgba(20,30,28,.5);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;padding:16px}
 .md{background:#fff;width:min(780px,100%);max-height:calc(100dvh - 32px);border-radius:24px;display:flex;flex-direction:column;overflow:hidden}
 .md header{padding:28px 28px 0}
 .md h2{font-size:clamp(24px,3vw,32px)}
@@ -222,10 +113,6 @@ textarea{resize:vertical}
 .gh{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);font-weight:600;margin:20px 0 12px}
 .err{color:#b42318;font-size:13px;min-height:0}
 .note{font-size:13px;color:var(--mut);margin:4px 0 0}
-@media(max-width:639px){.ov{padding:0;align-items:flex-end}.md{height:100dvh;max-height:100dvh;border-radius:0;width:100%}.md footer .btn{flex:1}.md header,.md .body,.md footer{padding-left:20px;padding-right:20px}}
-.ov.dr{justify-content:flex-end;padding:0}
-.dr .md{width:min(420px,100%);height:100dvh;max-height:100dvh;border-radius:24px 0 0 24px}
-@media(max-width:639px){.dr .md{border-radius:0}}
 #toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));translate:-50% 20px;background:#17211f;color:#fff;padding:12px 20px;border-radius:12px;opacity:0;pointer-events:none;transition:.25s;z-index:60;max-width:calc(100vw - 32px)}
 #toast.on{opacity:1;translate:-50% 0}
 @media(min-width:1024px){#toast{left:auto;right:32px;translate:0 20px}#toast.on{translate:0 0}}
@@ -703,9 +590,6 @@ textarea{resize:vertical}
     padding: 12px;
   }
 }
-/* Document readiness */
-.hs-status{display:inline-block;font-size:12px;font-weight:600;padding:3px 8px;border-radius:8px;background:#eef1f0;color:#53615c;white-space:nowrap}.hs-status.hs-indexed{background:#e3f1ee;color:#0b5f53}.hs-status.hs-indexing,.hs-status.hs-recovery_required{background:#fcebdd;color:#8a4b0f}.hs-status.hs-failed{background:#fbe8e8;color:#9b2525}.sbody .hs-status{display:table;margin-top:4px;font-size:12px}.sbody .hs-indexed{color:#0b5f53}.frow{flex-wrap:wrap}.frow>button[data-act="retryindex"]{font-size:13px;white-space:nowrap}
-
 /* Individual document deletion */
 .hs-delete-file {
   color: #b42318;
@@ -770,161 +654,475 @@ textarea{resize:vertical}
 
 .ha-plot .ha-point-value{font-size:11px;font-weight:600;paint-order:stroke;stroke:var(--card,white);stroke-width:3px;stroke-linejoin:round;pointer-events:none}
 
-.hs-file-states{display:flex;flex-wrap:wrap;align-items:center;gap:6px;flex:0 1 220px}.frow{flex-wrap:wrap;overflow-x:visible}.hs-file-states .btn{font-size:12px;min-height:32px}
-/* V2.3 workspace shell and overview */
-#hs-nav[hidden]{display:none!important}#hs-nav{background:#064E4B;color:white;position:fixed;inset:0 auto 0 0;width:232px;z-index:21;padding:26px 16px;display:flex;flex-direction:column;gap:20px}.hs-brand{font:600 23px 'Space Grotesk',sans-serif}.hs-brand small{display:block;font:12px Inter,sans-serif;color:#B4DAD5;margin-top:5px}.hs-nav-label{font-size:11px;letter-spacing:1.5px;color:#B4DAD5;margin-top:20px}#hs-nav nav{display:grid;gap:8px}#hs-nav nav a{padding:13px;border-radius:10px;font-weight:500}#hs-nav nav a[aria-current=page]{background:#0F7B6C}#hs-nav nav a:hover{background:#11645e}.hs-nav-bottom{margin-top:auto;display:grid;gap:12px;color:#B4DAD5}.hs-nav-bottom button{background:transparent;border:1px solid #73a8a1;border-radius:8px;padding:10px;color:white}.hs-shell{padding-left:232px}.hs-shell .top{padding:10px 24px}.hs-shell .wrap{--pad:24px}.hs-dash{padding:30px 24px;max-width:1600px;margin:auto;color:#1E293B}.hs-dash-head{display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap;margin-bottom:24px}.hs-dash-head h1{font-size:clamp(26px,3vw,38px)}.hs-dash-head p{margin:5px 0}.hs-eyebrow{font-size:11px;letter-spacing:1.5px;color:#0F7B6C;font-weight:600}.hs-dash-head label{font-size:12px;color:#64748B}.hs-dash-head select{display:block;margin-top:4px;min-height:40px;font-size:14px}.hs-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-bottom:16px}.hs-panel{background:white;border:1px solid #E2E8F0;border-radius:14px;padding:20px;min-width:0;box-shadow:0 3px 12px #1e293b06}.hs-kpi{display:grid;gap:10px}.hs-kpi span,.hs-kpi small{color:#64748B;font-size:13px}.hs-kpi strong,.hs-big{font:600 36px 'Space Grotesk',sans-serif;color:#0F7B6C}.hs-dash-grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px}.hs-panel h2{font-size:18px}.hs-panel p,.hs-panel details{font-size:13px}.hs-chart{height:240px;width:100%}.hs-count{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid #E2E8F0;font-size:13px}.hs-wide{grid-column:1/-1}.hs-event{display:flex;justify-content:space-between;gap:12px;padding:14px 0;border-bottom:1px solid #E2E8F0;overflow-wrap:anywhere}.hs-event:hover{color:#0F7B6C}.hs-event small,.hs-event time{display:block;color:#64748B;font-size:12px}.hs-visit-heading{margin-top:24px}.hs-notice{font-size:12px;color:#64748B}.hs-shell .grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}@media(max-width:1150px){.hs-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:850px){.hs-shell{padding-left:0}#hs-nav{position:static;width:auto;padding:12px 16px;gap:8px}#hs-nav nav{display:flex;flex-wrap:wrap}.hs-nav-label,.hs-nav-bottom,.hs-brand small{display:none}.hs-shell .top{position:static}.hs-dash-grid{grid-template-columns:1fr}.hs-dash{padding:20px 16px}.hs-shell .wrap{--pad:16px}}@media(max-width:420px){.hs-kpis{grid-template-columns:1fr}.hs-event{flex-direction:column}}
+/* Workspace and sign-in */
+:root {
+  --paper: #fbfaf6;
+  --deep-teal: #073e3b;
+  --nav-text: #d7e9e5;
+  --nav-active: #155953;
+  --nav-line: #38716a;
+  --hairline: #d8dfda;
+  --surface: #fff;
+  --graph-patients: #90b9af;
+  --graph-visits: #bf8552;
+  --title-font: "Space Grotesk", Inter, sans-serif;
+  --heading-serif: Georgia, serif;
+  --danger: #a63228;
+  --shade: rgb(7 36 34 / 36%);
+  --quiet: #eaf0ed;
+  --alert-surface: #fbe8e8;
+  --menu-shadow: 0 6px 16px rgb(7 36 34 / 12%);
+}
+#hs-nav[hidden], #hs-header[hidden], .hs-dash [hidden] {display:none!important}
+#hs-nav {
+  position:fixed; inset:0 auto 0 0; z-index:21; width:220px; padding:26px 16px;
+  display:flex; flex-direction:column; gap:36px; background:var(--deep-teal);
+  color:var(--nav-text); overflow-y:auto;
+}
+.hs-brand, .hs-auth-logo {
+  display:flex; align-items:center; gap:10px; color:var(--surface);
+  font:600 20px var(--title-font); letter-spacing:-.6px;
+}
+.hs-brand {padding:0 6px}
+.hs-brand-mark, .hs-auth-logo .logo {
+  display:block; width:36px; height:36px; flex:none; background:none;
+}
+#hs-nav nav {display:grid; gap:4px}
+#hs-nav nav a, .hs-nav-bottom button {
+  display:flex; align-items:center; gap:12px; padding:10px 14px; border-radius:7px;
+  font-size:14px; font-weight:500; min-height:44px; color:inherit;
+}
+#hs-nav nav a[aria-current=page], #hs-nav nav a:hover, .hs-nav-bottom button:hover {
+  background:var(--nav-active); color:var(--surface);
+}
+#hs-nav :focus-visible, .hs-auth-brand :focus-visible {outline-color:var(--surface)}
+.hs-nav-bottom {margin-top:auto; border-top:1px solid var(--nav-line); padding-top:12px}
+.hs-nav-bottom button {background:none; border:0; width:100%}
+.hs-shell {padding-left:220px}
+.hs-shell .wrap {--pad:24px}
+.hs-shell .top>.brand {display:none}
+.hs-shell .top {min-height:64px; padding:10px 28px; border-color:var(--hairline)}
+.hs-shell .top .pill {font-size:12px; padding:5px 10px; color:var(--pd); background:var(--tint)}
+#hs-header {display:flex; align-items:center; gap:12px; font-size:14px}
+#hs-header b {font-weight:500}
+#hs-toggle {display:grid; place-items:center; width:44px; height:44px; border:0; border-radius:7px; background:none}
+#hs-toggle:hover {background:var(--tint)}
+.hs-shell.hs-collapsed {padding-left:68px}
+.hs-collapsed #hs-nav {width:68px; padding:26px 10px}
+.hs-collapsed .hs-brand, .hs-collapsed #hs-nav nav a, .hs-collapsed .hs-nav-bottom button {justify-content:center; padding-inline:0}
+.hs-collapsed .hs-brand-text, .hs-collapsed #hs-nav nav a span, .hs-collapsed .hs-nav-bottom button span {display:none}
+.hs-shell {background:var(--paper)}
+.hs-dash {
+  max-width:1360px; margin:auto; padding:clamp(24px,3.6vw,56px);
+  font-size:14px; overflow-wrap:anywhere;
+}
+.hs-dash-head, .hs-section-head, .hs-count {display:flex; align-items:center; justify-content:space-between; gap:16px}
+.hs-dash-head {margin-bottom:40px; flex-wrap:wrap}
+.hs-dash-head h1, .hs-auth-form h2 {font:400 clamp(34px,3.2vw,46px)/1.12 var(--heading-serif); letter-spacing:-1.4px}
+.hs-dash-head .search {margin-left:auto; max-width:420px; flex:1 1 240px}
+.hs-dash-head input, .hs-dash-head .btn, .hs-auth-form input, .hs-auth-form .btn {
+  min-height:48px; border-radius:8px; border-color:var(--hairline); font-size:16px;
+}
+.hs-dash-head .btn, .hs-auth-form .btn {font-size:15px; border-color:var(--p)}
+.hs-dash-head .btn:hover, .hs-auth-form .btn:hover {border-color:var(--pd)}
+.hs-dash h2 {font-size:20px; letter-spacing:-.6px}
+.hs-overview {display:grid; grid-template-columns:minmax(0,1.55fr) minmax(310px,1fr); gap:clamp(24px,3.6vw,56px)}
+.hs-section-head {min-height:40px; margin-bottom:12px}
+.hs-section-head a, .hs-dash summary, .hs-retry, .hs-auth-switch button {color:var(--pd); font-weight:600; cursor:pointer}
+.hs-section-head a, .hs-dash summary, .hs-retry {padding:12px 0}
+.hs-section-head a:hover, .hs-dash summary:hover, .hs-retry:hover, .hs-auth-switch button:hover {text-decoration:underline}
+.hs-recent, .hs-summary {min-width:0}
+.hs-summary {border-left:1px solid var(--hairline); padding-left:clamp(24px,3vw,44px)}
+.hs-patient-row {
+  display:flex; align-items:center; gap:16px; min-height:80px; padding:14px 4px;
+  border-top:1px solid var(--hairline); transition:background-color 160ms ease;
+}
+.hs-patient-row:last-child {border-bottom:1px solid var(--hairline)}
+.hs-patient-row:hover, .hs-patient-row:focus-visible {background:var(--tint)}
+.hs-patient-row svg {width:18px; height:18px; color:var(--pd); flex:none; transition:transform 160ms ease}
+.hs-patient-row:hover svg {transform:translateX(3px)}
+.hs-initials {display:grid; place-items:center; width:44px; height:44px; flex:none; border-radius:50%; background:var(--tint); color:var(--pd); font-weight:600}
+.hs-row-name {flex:1; min-width:0; display:grid; gap:3px}
+.hs-row-name b {font-size:16px; font-weight:600}
+.hs-row-name small, .hs-patient-row time, .hs-notice, .hs-empty {color:var(--mut); font-size:13px}
+.hs-row-name small {overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.hs-patient-row time {white-space:nowrap}
+.hs-review-summary {border-bottom:1px solid var(--hairline); padding:7px 0 18px; margin-bottom:22px}
+.hs-review-summary p {display:flex; align-items:baseline; gap:12px; margin:12px 0 2px; color:var(--mut)}
+.hs-review-summary strong {font:400 42px/1 var(--heading-serif); color:var(--ink)}
+.hs-activity select {width:auto; min-height:44px; font-size:14px; padding:6px 10px; border-radius:7px; border-color:var(--hairline)}
+.hs-legend {display:flex; align-items:center; gap:16px; font-size:12px; color:var(--mut); flex-wrap:wrap}
+.hs-legend span::before {content:""; display:inline-block; width:9px; height:9px; border-radius:2px; background:var(--p); margin-right:6px}
+.hs-legend span:nth-child(2)::before, .hs-month span:nth-child(2) {background:var(--graph-patients)}
+.hs-legend span:nth-child(3)::before, .hs-month span:nth-child(3) {background:var(--graph-visits)}
+.hs-bars {display:flex; gap:4px; margin:24px 0 8px; height:150px}
+.hs-month {flex:1; min-width:0; display:flex; flex-direction:column; align-items:center; gap:8px}
+.hs-month div {flex:1; display:flex; align-items:end; justify-content:center; width:100%; gap:1px; border-bottom:1px solid var(--hairline)}
+.hs-month span {width:29%; max-width:18px; background:var(--p); border-radius:2px 2px 0 0}
+.hs-month small {color:var(--mut); font-size:12px; min-height:18px}
+.hs-workspace-totals {border-top:1px solid var(--hairline); padding:6px 0}
+.hs-overview + .hs-workspace-totals {margin-top:32px}
+.hs-totals-grid {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:32px; padding:16px 0}
+.hs-count {padding:10px 0; font-size:13px; border-bottom:1px solid var(--hairline); flex-wrap:wrap}
+.hs-notice {margin-top:28px}
+.hs-retry {border:0; background:none}
+.hs-loading i {display:block; height:80px; border-top:1px solid var(--hairline); background:var(--tint); margin-bottom:10px; opacity:.5}
+.hs-loading div:last-child i:last-child {height:200px}
+.hs-visually-hidden {position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden}
+@media(max-width:1050px) {
+  .hs-overview {grid-template-columns:1fr}
+  .hs-summary {padding:24px 0 0; border-left:0; border-top:1px solid var(--hairline)}
+  .hs-dash-head {margin-bottom:24px}
+}
+@media(max-width:850px) {
+  .hs-shell,.hs-shell.hs-collapsed {padding-left:0}
+  #hs-nav,.hs-collapsed #hs-nav {position:static; width:auto; padding:12px 16px; gap:8px}
+  .hs-collapsed #hs-nav {display:none}
+  #hs-nav nav {display:flex; flex-wrap:wrap}
+  .hs-nav-bottom {padding:0; border:0}
+  .hs-shell .top {position:static; padding:6px 16px}
+  .hs-shell .wrap {--pad:16px}
+}
+@media(max-width:640px) {
+  .hs-dash {padding:22px 18px}
+  .hs-shell .top {min-height:54px}
+  .hs-shell .top .pill {padding:4px 8px}
+  .hs-dash-head .search {order:1; max-width:none; flex-basis:100%}
+  .hs-dash-head .btn {padding:0 12px; font-size:14px}
+  .hs-dash-head h1 {font-size:32px}
+  .hs-dash-head {gap:10px}
+  .hs-dash-head .search {margin-left:0}
+  .hs-patient-row {gap:10px}
+  .hs-initials {width:36px; height:36px; font-size:13px}
+  .hs-row-name b {font-size:15px}
+  .hs-patient-row time {font-size:12px}
+  .hs-section-head {gap:8px; flex-wrap:wrap}
+  .hs-activity select {font-size:16px}
+}
+@media(max-width:360px) {
+  .hs-dash-head .btn {padding:0 9px}
+  .hs-dash-head h1 {font-size:29px}
+}
+@media(prefers-reduced-motion:reduce) {
+  .hs-dash *, .hs-auth-page * {transition:none; animation:none}
+  .hs-patient-row:hover svg {transform:none}
+}
 
-/* V2.3 compact dashboard refinement; existing patient styles retained. */
-#hs-header[hidden],.hs-dash [hidden]{display:none!important}
-#hs-header{display:flex;align-items:center;gap:12px;font-size:13px;color:#64748B;min-width:0}
-#hs-header b{color:#1E293B}#hs-toggle{display:grid;place-items:center;width:36px;height:36px;border:1px solid #E2E8F0;border-radius:8px;background:white;color:#334155;flex:none}
-.hs-shell .top>.brand{display:none}.hs-shell .top{min-height:61px;padding:10px 20px}.hs-shell .top .pill{font-size:12px;padding:5px 12px}
-#hs-nav{width:220px;padding:20px 12px;gap:14px;overflow-y:auto}.hs-shell{padding-left:220px}.hs-brand{display:flex;align-items:center;gap:8px;font-size:18px}.hs-brand-mark{display:grid;place-items:center;width:32px;height:32px;border-radius:8px;background:#0F7B6C;font-size:24px;flex:none}.hs-brand small{font-size:10px;margin-top:2px}.hs-nav-label{margin-top:16px}#hs-nav nav a,.hs-nav-bottom button{display:flex;align-items:center;gap:10px;font-size:14px;padding:10px 12px}.hs-nav-bottom button{justify-content:center}.hs-nav-bottom small{font-size:12px}.hs-shell.hs-collapsed{padding-left:68px}.hs-collapsed #hs-nav{width:68px;padding:20px 10px}.hs-collapsed .hs-brand{justify-content:center}.hs-collapsed .hs-brand-text,.hs-collapsed .hs-nav-label,.hs-collapsed #hs-nav nav a span,.hs-collapsed .hs-nav-bottom small,.hs-collapsed .hs-nav-bottom button span{display:none}.hs-collapsed #hs-nav nav a{justify-content:center;padding:12px 0}
-.hs-dash{padding:20px; font-size:14px}.hs-dash-head{margin-bottom:12px;gap:12px}.hs-dash-head h1{font-size:clamp(24px,2.4vw,32px);line-height:1.2}.hs-dash-head p{font-size:14px;margin:5px 0}.hs-dash-head select{min-height:36px;padding:6px 10px;font-size:13px}.hs-scope{font-size:12px;color:#64748B;margin:0 0 8px}.hs-kpis,.hs-dash-grid{gap:12px}.hs-kpis{margin-bottom:12px}.hs-panel{padding:16px;border-radius:12px}.hs-kpi{gap:3px;align-content:start;min-height:116px}.hs-kpi-label{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:30px}.hs-kpi-label i,.hs-event-icon{display:grid;place-items:center;background:#E0F2EF;color:#0F7B6C;border-radius:8px;width:30px;height:30px;flex:none}.hs-kpi-label svg,.hs-event-icon svg{width:17px;height:17px}.hs-kpi strong,.hs-big{font-size:30px;line-height:1.2}.hs-kpi small{font-size:12px}.hs-panel h2{font-size:17px}.hs-panel p{margin:5px 0 10px;font-size:12px}.hs-chart{height:220px}.hs-donut-wrap{position:relative}.hs-donut-wrap .hs-chart{height:174px}.hs-donut-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none}.hs-donut-center strong{font-size:24px;color:#1E293B}.hs-donut-center small{font-size:11px;color:#64748B}.hs-count{padding:6px 0;font-size:12px}.hs-panel summary{cursor:pointer;color:#0b5f53;font-size:12px;padding:4px 0}.hs-progress{height:12px;display:flex;overflow:hidden;border-radius:6px;background:#E2E8F0;margin:12px 0}.hs-visit-row{display:flex;align-items:center;justify-content:space-between;border-top:1px solid #E2E8F0;margin-top:14px;padding-top:12px}.hs-visit-row span{display:flex;align-items:center;gap:8px}.hs-visit-row b{font-size:20px;color:#0F7B6C}.hs-index-panel{align-self:start}.hs-event{align-items:center;justify-content:flex-start;padding:8px 0;gap:10px}.hs-event-text{flex:1;min-width:0}.hs-event b{font-size:13px}.hs-event time{white-space:nowrap;font-size:11px}.hs-show-events{display:block;margin:10px auto 0;padding:7px 12px;border:1px solid #DCE5E3;border-radius:7px;background:white;color:#0b5f53;font-size:12px}.hs-notice{margin:10px 0 0}
-@media(min-width:1100px){.hs-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}}
-@media(max-width:850px){.hs-shell,.hs-shell.hs-collapsed{padding-left:0}#hs-nav,.hs-collapsed #hs-nav{position:static;width:auto;padding:10px 16px;gap:8px}.hs-collapsed #hs-nav{display:none}.hs-nav-bottom{display:flex;justify-content:flex-end;margin-top:0}.hs-nav-bottom small{display:none}.hs-nav-bottom button{padding:6px 10px}.hs-shell .top{padding:8px 12px}.hs-dash{padding:16px}.hs-dash-grid{grid-template-columns:1fr}.hs-index-panel{align-self:stretch}}
-@media(max-width:420px){.hs-event{flex-direction:row;flex-wrap:wrap}.hs-event time{margin-left:40px}.hs-event-text{flex-basis:65%}.hs-shell .top .pill{padding:4px 8px}#hs-header{gap:6px;font-size:12px}}
+/* Patient directory and record */
+.hs-shell .wrap {
+  max-width:1360px; padding:clamp(24px,3.6vw,56px);
+  font-size:14px; overflow-wrap:anywhere;
+}
+.hs-patients .hs-dash-head {margin-bottom:20px}
+#hs-patient-count {font-size:13px; color:var(--mut); margin-bottom:12px}
+.hs-directory-row {display:flex; align-items:center; border-top:1px solid var(--hairline)}
+.hs-directory-row:last-child {border-bottom:1px solid var(--hairline)}
+.hs-directory-row .hs-patient-row {flex:1; min-width:0; border:none; padding-right:14px}
+.hs-directory-row .hs-row-name {flex:1.4}
+.hs-conditions {flex:1; min-width:0; color:var(--mut)}
+.hs-updated {font-size:13px; color:var(--mut); width:145px}
+.hs-patient-menu {position:relative; flex:none}
+.hs-patient-menu summary {
+  list-style:none; display:grid; place-items:center; width:44px; height:44px;
+  border-radius:7px; cursor:pointer; color:var(--mut);
+}
+.hs-patient-menu summary::-webkit-details-marker {display:none}
+.hs-patient-menu summary:hover, .hs-patient-menu[open] summary {background:var(--tint); color:var(--pd)}
+.hs-menu-actions {
+  position:absolute; right:0; top:100%; z-index:6; min-width:180px;
+  border:1px solid var(--hairline); border-radius:9px; padding:4px;
+  background:var(--surface); box-shadow:var(--menu-shadow);
+}
+.hs-menu-actions .btn {border:none; width:100%; justify-content:flex-start}
+.hs-menu-actions .btn:hover:not(:disabled) {background:var(--quiet)}
+.hs-menu-actions .hs-delete-file, .hs-menu-actions .danger {color:var(--danger)}
+.hs-menu-actions .hs-delete-file:hover:not(:disabled), .hs-menu-actions .danger:hover {background:var(--alert-surface)}
+.hs-shell .hs-patient-workspace {padding-top:16px}
+.hs-patient-workspace .back {font-size:14px; color:var(--pd)}
+.hs-patient-workspace .back:hover {text-decoration:underline}
+.phead {margin:12px 0 24px; gap:16px}
+.phead .hs-initials {width:56px; height:56px; font-size:18px}
+.nm {font:400 clamp(30px,3vw,42px)/1.12 var(--heading-serif); letter-spacing:-.8px}
+.hs-patient-meta {display:flex; flex-wrap:wrap; gap:4px 16px; font-size:13px; color:var(--mut); margin:6px 0 0}
+.acts {gap:8px; flex-wrap:wrap}
+.hs-patient-workspace .btn, .md .btn {
+  min-height:44px; font-size:14px; font-weight:500; padding:0 14px; border-radius:8px;
+}
+.hs-patient-workspace .btn:not(.pri,.hs-delete-file):hover, .md .btn:not(.pri,.danger):hover {background:var(--quiet)}
+.hs-patient-workspace .tabs {
+  position:sticky; top:64px; gap:4px; background:var(--paper);
+  border-bottom:1px solid var(--hairline); scroll-snap-type:none;
+}
+.hs-patient-workspace .tab {border:0; margin:0; padding:12px 16px; gap:7px; font-size:15px}
+.hs-patient-workspace .tab:hover, .hs-patient-workspace .tab[aria-selected=true] {color:var(--pd)}
+.hs-patient-workspace .tab:focus-visible {outline-offset:-4px}
+.hs-tab-line {
+  position:absolute; left:0; bottom:0; width:1px; height:3px;
+  transform-origin:left; background:var(--p); transition:transform 180ms ease;
+}
+.cnt {background:none; padding:0; font-size:13px; font-weight:400; color:var(--mut)}
+#pane {margin-top:24px; min-width:0}
+.hs-patient-workspace .box, .md .box {border:0; border-radius:0; padding:0; background:transparent}
+#pane .lbl, .md .lbl, .md .gh {
+  font:600 18px/1.3 var(--title-font); color:var(--ink);
+  letter-spacing:0; text-transform:none; margin:0 0 16px; flex-wrap:wrap;
+}
+#pane .lbl small {font:400 13px/1.5 Inter, sans-serif; color:var(--mut)}
+.hs-patient-workspace .ask {margin:0; gap:32px; grid-template-columns:minmax(0,1fr)}
+.hs-patient-workspace .chat {
+  border-radius:12px; border-color:var(--hairline); height:clamp(400px,calc(100dvh - 320px),780px);
+  min-height:0; min-width:0;
+}
+.hs-patient-workspace .msgs {padding:20px; gap:16px}
+.hs-patient-workspace .hero {max-width:520px; text-align:left; margin:auto 8px; flex-shrink:0}
+.hs-patient-workspace .hero h2 {font:400 clamp(24px,2.3vw,32px)/1.2 var(--heading-serif)}
+.hs-patient-workspace .hero p {font-size:15px; line-height:1.6; margin:12px 0 20px}
+.hs-patient-workspace .chips {gap:0; flex-direction:column; align-items:stretch}
+.hs-patient-workspace .chip {
+  text-align:left; min-height:44px; padding:10px 0; border:none;
+  border-top:1px solid var(--hairline); border-radius:0; color:var(--pd); background:none;
+  font-size:14px; white-space:normal;
+}
+.hs-patient-workspace .chip:hover {text-decoration:underline}
+.hs-patient-workspace .bub {border-radius:10px; box-shadow:none; padding:14px 16px; max-width:94%}
+.hs-patient-workspace .bub.a {width:100%; max-width:100%; padding:0; border:0}
+.hs-patient-workspace .inp {padding:14px 16px}
+.hs-patient-workspace .inp textarea {font-size:16px; padding:10px; min-height:46px; border-radius:8px}
+.hs-patient-workspace .send {width:46px; height:46px; border-radius:8px}
+.hs-patient-workspace .fine {font-size:12px; margin-top:8px}
+.hs-patient-workspace .src {gap:12px; border-bottom:1px solid var(--hairline); padding:12px 4px; border-radius:0; align-items:flex-start}
+.hs-patient-workspace .sbody {flex:1; min-width:0}
+.hs-patient-workspace .sbody b {font-size:14px; white-space:normal; overflow-wrap:anywhere}
+.hs-patient-workspace .sbody span {font-size:13px}
+.hs-patient-workspace .pair {gap:8px; flex-wrap:wrap}
+.hs-patient-workspace .side {min-width:0}
+.hs-patient-workspace .klist {max-height:300px; overflow-y:auto}
+.hs-patient-workspace .bdg {width:36px; height:36px; border-radius:6px; color:var(--pd); background:var(--tint)}
+@media(min-width:1100px) {
+  .hs-patient-workspace .ask {grid-template-columns:minmax(0,1fr) minmax(260px,30%); align-items:start}
+  .hs-patient-workspace .side {top:128px; position:sticky}
+}
 
-/* Compact patient directory; scoped to avoid changing patient workspace. */
-.hs-shell .hs-patients{padding:24px var(--pad) 32px;color:#1E293B;font-size:14px}
-.hs-patient-heading,.hs-patient-tools{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
-.hs-patients .h1{font-size:32px}.hs-patients .sub{font-size:14px;margin-top:6px}.hs-patients .btn{min-height:40px;font-size:14px;padding:0 14px;border-radius:8px}
-.hs-patient-tools .search{flex:1 1 300px;max-width:520px}.hs-patient-tools input{min-height:40px;font-size:14px;padding:8px 12px 8px 40px;border-radius:8px}.hs-patient-tools #hs-patient-count{font-size:13px;color:#64748B}
-.hs-shell .hs-patients .grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,255px),1fr));gap:12px}
-.hs-patients .hs-patient-card{padding:16px;border-radius:12px;gap:10px;min-height:180px;min-width:0;border-color:#E2E8F0;box-shadow:0 2px 8px #1e293b06}
-.hs-patient-top{display:flex;align-items:flex-start;gap:8px;justify-content:space-between}.hs-patient-top .who{min-width:0;flex:1;gap:10px}.hs-patient-top .who div{min-width:0;overflow-wrap:anywhere}.hs-patients .who b{font-size:17px;font-weight:600}.hs-patients .who .mut{font-size:12px}.hs-patients .card .av{width:40px;height:40px;border-radius:10px;font-size:14px}
-.hs-record{font-size:12px;color:#64748B;overflow-wrap:anywhere}.hs-patients .cond{font-size:13px;overflow-wrap:anywhere}.hs-patients .foot{padding-top:10px;font-size:12px;align-items:center;gap:8px}.hs-open-patient{display:inline-flex;align-items:center;gap:4px;color:#0F7B6C;font-weight:600;min-height:32px}.hs-open-patient svg{width:16px;height:16px}.hs-open-patient:hover{text-decoration:underline}
-.hs-patient-menu{position:relative;flex:none}.hs-patient-menu summary{list-style:none;display:grid;place-items:center;width:36px;height:36px;border:1px solid #E2E8F0;border-radius:8px;cursor:pointer;color:#475569}.hs-patient-menu summary::-webkit-details-marker{display:none}.hs-patient-menu[open] .btn{position:absolute;right:0;top:40px;z-index:5;box-shadow:0 4px 18px #1e293b22;background:white}.hs-patient-menu[open]{z-index:6}
-@media(max-width:560px){.hs-shell .hs-patients{padding-top:16px}.hs-patients .h1{font-size:28px}.hs-patient-tools .search{max-width:none}.hs-patient-heading .btn{flex:none}}
+/* Reports, notes and profile */
+.frow {
+  display:grid; grid-template-columns:36px minmax(0,1fr) auto;
+  gap:12px 16px; align-items:center; padding:20px 0; border-top:1px solid var(--hairline);
+}
+.frow:last-child {border-bottom:1px solid var(--hairline)}
+.hs-file-info {min-width:0; overflow-wrap:anywhere}
+.hs-file-info b {font-size:16px; font-weight:600}
+.hs-file-info .meta {font-size:13px; margin-top:4px; color:var(--mut)}
+.hs-file-states, .hs-file-actions {display:flex; flex-wrap:wrap; gap:8px; align-items:center}
+.hs-file-states {grid-column:2; grid-row:2}
+.hs-file-actions {grid-column:3; grid-row:1 / span 2; justify-content:flex-end}
+.hs-status {display:inline-block; font-size:13px; font-weight:500; padding:4px 8px; border-radius:5px; color:var(--mut); background:var(--quiet); white-space:normal}
+.hs-status.hs-indexed {background:var(--tint); color:var(--pd)}
+.hs-status.hs-indexing,.hs-status.hs-recovery_required {background:var(--ambbg); color:var(--amb)}
+.hs-status.hs-failed {background:var(--alert-surface); color:var(--danger)}
+.tl {gap:0; margin:0}
+.tl details {background:none; border:none; border-top:1px solid var(--hairline); border-radius:0; padding:0}
+.tl details:last-child {border-bottom:1px solid var(--hairline)}
+.tl summary {padding:18px 0; display:flex; flex-direction:row; justify-content:space-between; align-items:center; gap:12px; font-size:16px}
+.tl summary::after {content:"+"; color:var(--pd); font-size:22px; font-weight:400}
+.tl details[open] summary::after {content:"−"}
+.tl summary small {font-size:13px; margin-left:auto}
+.tl p, .hs-note-text {white-space:pre-wrap; line-height:1.7; overflow-wrap:anywhere}
+.tl .pair {justify-content:flex-end}
+.tl .pair .btn {flex:none; min-width:90px}
+.hs-profile-head {display:flex; justify-content:flex-end}
+.pg {grid-template-columns:repeat(2,minmax(0,1fr)); gap:24px 40px; margin-top:16px}
+#pane .pg .box {border-top:1px solid var(--hairline); padding:20px 0}
+.kv {grid-template-columns:minmax(90px,30%) minmax(0,1fr); gap:12px 16px}
+.kv dd {white-space:pre-wrap}
+@media(max-width:1050px) {
+  .hs-conditions {display:none}
+  .frow {grid-template-columns:36px minmax(0,1fr)}
+  .hs-file-actions {grid-column:2; grid-row:auto; justify-content:flex-start}
+}
+@media(max-width:850px) {
+  .hs-shell .wrap {padding:20px 18px}
+  .hs-patient-workspace .tabs {top:0}
+  .hs-patient-workspace .acts {width:100%}
+  .pg {grid-template-columns:1fr}
+  .hs-updated {display:none}
+}
+@media(max-width:640px) {
+  .hs-patient-workspace .tabs {display:grid; grid-template-columns:repeat(6,1fr); gap:0}
+  .hs-patient-workspace .tab {grid-column:span 2}
+  .hs-patient-workspace .tab:nth-child(n+4) {grid-column:span 3}
+  .hs-patient-workspace .tab {padding-inline:4px; justify-content:center; font-size:14px; gap:4px}
+  .hs-tab-line {display:none}
+  .hs-patient-workspace .tab[aria-selected=true] {box-shadow:inset 0 -3px var(--p)}
+  .hs-directory-row .hs-patient-row {padding-right:4px}
+  .hs-patient-workspace .msgs {padding:14px}
+  .hs-patient-workspace .hero {margin:auto 0}
+  .phead .hs-initials {width:40px; height:40px; font-size:14px}
+  .phead {gap:10px; margin:8px 0 14px}
+  .hs-patient-meta {gap:4px 10px}
+  .hs-patient-workspace .acts .btn {padding:0 9px; font-size:13px}
+  .hs-file-states, .hs-file-actions {grid-column:1/-1}
+  .hs-file-actions {gap:6px}
+  .hs-file-actions .btn {padding:0 12px}
+  .hs-file-actions .hs-patient-menu {margin-left:auto}
+  .tl summary {display:grid; grid-template-columns:1fr auto; gap:4px 12px}
+  .tl summary small {grid-column:1; margin:0}
+  .tl summary::after {grid-column:2; grid-row:1 / span 2}
+  .hs-patient-workspace .chat {height:clamp(420px,65dvh,640px)}
+}
 
-/* V2.3 Phase 4.3 — scoped patient workspace and patient forms. */
-.hs-shell .hs-patient-workspace{padding:12px var(--pad) 24px;font-size:14px;color:#1e293b}
-.hs-patient-workspace .back{min-height:30px;font-size:13px;gap:6px}
-.hs-patient-workspace .phead{gap:12px;margin:6px 0 12px}
-.hs-patient-workspace .av.big{width:56px;height:56px;border-radius:12px;font-size:22px;flex:none}
-.hs-patient-workspace .nm{font-size:clamp(24px,2.5vw,30px);line-height:1.2;overflow-wrap:anywhere}
-.hs-patient-workspace .pinfo .mut{font-size:12px;overflow-wrap:anywhere}
-.hs-patient-workspace .acts{gap:8px;flex-wrap:wrap}
-.hs-patient-workspace .btn{min-height:38px;padding:0 12px;border-radius:8px;font-size:13px}
-.hs-patient-workspace .tabs{position:sticky;top:61px;gap:2px}
-.hs-patient-workspace .tab{min-height:40px;padding:8px 12px;font-size:13px;gap:6px;margin-bottom:0}
-.hs-patient-workspace .cnt{font-size:11px;padding:0 6px}
-.hs-patient-workspace .ask{margin-top:12px;gap:12px}
-.hs-patient-workspace .chat{border-radius:12px;height:clamp(360px,calc(100dvh - 230px),780px);min-height:360px;max-height:none}
-.hs-patient-workspace .msgs{padding:16px;gap:12px}
-.hs-patient-workspace .hero{max-width:580px;flex-shrink:0}
-.hs-patient-workspace .hero h2{font-size:clamp(20px,2.2vw,26px);line-height:1.25}
-.hs-patient-workspace .hero p{font-size:14px;line-height:1.55;margin:10px 0 16px}
-.hs-patient-workspace .chips{gap:8px}
-.hs-patient-workspace .chip{min-height:36px;padding:6px 12px;font-size:12px;white-space:normal}
-.hs-patient-workspace .inp{padding:10px 12px}
-.hs-patient-workspace .inp .row{gap:8px}
-.hs-patient-workspace .inp textarea{min-height:42px;padding:9px 10px;font-size:14px;border-radius:8px}
-.hs-patient-workspace .send{width:42px;height:42px;border-radius:9px}
-.hs-patient-workspace .fine{font-size:11px;margin-top:6px}
-.hs-patient-workspace .box{border-radius:12px;padding:16px;margin-bottom:12px}
-.hs-patient-workspace .lbl{font-size:12px;margin-bottom:10px;flex-wrap:wrap}
-.hs-patient-workspace .lbl small{font-size:12px}
-.hs-patient-workspace .src{gap:8px;padding:8px 4px;border-radius:8px;align-items:flex-start}
-.hs-patient-workspace .src .bdg{width:32px;height:32px;border-radius:7px;font-size:10px}
-.hs-patient-workspace .sbody{flex:1;min-width:0}
-.hs-patient-workspace .sbody b{font-size:12px;white-space:normal;overflow-wrap:anywhere;line-height:1.4}
-.hs-patient-workspace .sbody span{font-size:11px}
-.hs-patient-workspace .sbody .hs-status{white-space:normal;font-size:10px}
-.hs-patient-workspace .pair{gap:8px;margin-top:10px;flex-wrap:wrap}
-@media(min-width:1024px){.hs-patient-workspace .ask{grid-template-columns:minmax(0,1fr) minmax(220px,28%);align-items:start}.hs-patient-workspace .side{top:113px}.hs-patient-workspace .klist{max-height:clamp(150px,calc(100dvh - 350px),340px)}}
-@media(max-width:1023px){.hs-patient-workspace .klist{max-height:260px;overflow-y:auto}.hs-patient-workspace .chat{height:65dvh;min-height:360px}}
-@media(max-width:850px){.hs-patient-workspace .tabs{top:0}.hs-patient-workspace .acts{width:100%}}
-/* Only create/edit patient dialogs; other modals unchanged. */
-.hs-patient-form .md{width:min(780px,100%);max-height:min(90dvh,calc(100dvh - 24px));border-radius:14px;font-size:14px}
-.hs-patient-form .md header{padding:16px 20px 10px;border-bottom:1px solid var(--line)}
-.hs-patient-form .md h2{font-size:24px;line-height:1.25}
-.hs-patient-form .md header p{font-size:13px;margin:6px 0 0}
-.hs-patient-form .md .body{padding:12px 20px;min-height:0}
-.hs-patient-form .gh{font-size:11px;margin:12px 0 8px}
-.hs-patient-form .gh:first-child{margin-top:0}
-.hs-patient-form .f{gap:12px;margin-bottom:12px}
-.hs-patient-form .f label{font-size:13px;gap:4px;min-width:0}
-.hs-patient-form input,.hs-patient-form select,.hs-patient-form textarea{font-size:14px;min-height:40px;padding:8px 10px;border-radius:8px;min-width:0}
-.hs-patient-form textarea{min-height:72px}
-.hs-patient-form input[type=file]{font-size:12px}
-.hs-patient-form input::file-selector-button{border:0;background:#E0F2EF;color:#0b5f53;border-radius:5px;padding:5px 8px;margin-right:6px;cursor:pointer}
-.hs-patient-form .md footer{padding:12px 20px;gap:8px}
-.hs-patient-form .btn{min-height:40px;font-size:13px;border-radius:8px;padding:0 14px}
-.hs-patient-form .note{font-size:12px}
-@media(max-width:600px){.hs-patient-form{padding:8px}.hs-patient-form .md{max-height:calc(100dvh - 16px)}.hs-patient-form .md header,.hs-patient-form .md .body,.hs-patient-form .md footer{padding:12px}.hs-patient-form .f.c2,.hs-patient-form .f.c3{grid-template-columns:1fr}}
+/* Dialogs and document preview */
+.ov {
+  border:0; padding:0; margin:0; width:100%; height:100dvh; max-width:none; max-height:none;
+  background:transparent; color:var(--ink); overflow:hidden;
+}
+.ov[open] {display:flex; justify-content:center; align-items:center}
+.ov::backdrop {background:var(--shade); animation:hs-fade 180ms ease-out}
+@keyframes hs-fade {from {opacity:0}}
+.md {
+  background:var(--paper); border-radius:14px; width:min(760px,calc(100% - 32px));
+  max-height:calc(100dvh - 32px); font-size:14px; overflow-wrap:anywhere;
+}
+.md header, .md .body, .md footer {padding:20px 28px}
+.md header {border-bottom:1px solid var(--hairline)}
+.md h2 {font:400 30px/1.15 var(--heading-serif); letter-spacing:-.5px}
+.md header p {margin:8px 0 0; font-size:14px}
+.md .body {min-height:0; overscroll-behavior:contain}
+.md footer {border-top:1px solid var(--hairline); padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+.md .gh:not(:first-child) {border-top:1px solid var(--hairline); padding-top:20px; margin-top:24px}
+.md .f {gap:14px; margin-bottom:14px}
+.md .f label {font-size:14px; gap:6px; min-width:0}
+.md :is(input,textarea,select) {font-size:16px; min-height:46px; padding:10px 12px; border-radius:8px; min-width:0}
+.md input[type=file] {font-size:14px; padding:10px}
+.md input::file-selector-button {background:var(--tint); color:var(--pd); border:0; border-radius:6px; margin-right:10px; padding:10px; cursor:pointer}
+.hs-note-form .md, .hs-upload-form .md {width:min(580px,calc(100% - 32px))}
+.md .box + .box {border-top:1px solid var(--hairline); padding-top:20px}
+.dr[open] {justify-content:flex-end}
+.dr .md {
+  width:min(900px,78%); height:100dvh; max-height:none; border-radius:0;
+  animation:hs-preview-in 180ms ease-out;
+}
+@keyframes hs-preview-in {from {transform:translateX(100%)}}
+.dr header {display:flex; gap:16px; align-items:center; justify-content:space-between; padding-top:calc(20px + env(safe-area-inset-top))}
+.dr h2 {font:600 20px/1.35 var(--title-font); letter-spacing:0}
+.dr header div {min-width:0}
+.dr header .btn {flex:none}
+.dr footer[hidden] {display:none}
+#previewContent {display:flex; flex-direction:column; padding:0; background:var(--quiet)}
+#previewContent p, .hs-note-text {padding:24px; margin:0}
+#previewContent canvas {flex:none; align-self:flex-start; margin:12px auto; max-width:none}
+.hs-pdf-controls {display:flex; align-items:center; gap:6px; margin-right:auto}
+.hs-pdf-controls .btn {width:44px; padding:0; font-size:21px}
+.hs-pdf-controls .btn:disabled {opacity:.45; cursor:default}
+.hs-pdf-controls .btn[hidden] {display:none}
+.hs-pdf-controls span {white-space:nowrap; font-size:13px; padding:0 4px}
+@media(max-width:540px) {
+  .dr footer:has(.hs-pdf-controls) {justify-content:center; padding-block:10px}
+  .hs-pdf-controls {margin:0; justify-content:center; flex:1 0 100%}
+  .dr footer .hs-pdf-controls .btn {flex:none}
+}
+#previewContent img {width:100%; height:100%; object-fit:contain}
+#previewContent.hs-actual-size img {width:auto; height:auto; align-self:start}
+@media(max-width:760px) {
+  .dr .md, .ov .md {width:100%; height:100dvh; max-height:100dvh; border-radius:0}
+  .dr .md {animation-name:hs-fade}
+  .md header, .md .body, .md footer {padding-inline:18px}
+  .md header {padding-top:calc(16px + env(safe-area-inset-top))}
+  .md footer {gap:8px; flex-wrap:wrap}
+  .md footer .btn {flex:1; white-space:normal}
+  .md .f.c2, .md .f.c3 {grid-template-columns:1fr}
+  .dr h2 {font-size:17px}
+}
+@media(prefers-reduced-motion:reduce) {
+  .ov::backdrop, .dr .md, .hs-tab-line, .dots span {animation:none; transition:none}
+  .msgs {scroll-behavior:auto}
+}
 
-/* V2.3 Phase 4.4: remaining workspace panels and forms */
-.hs-patient-workspace .frow{display:grid;grid-template-columns:36px minmax(0,1fr) minmax(0,auto);gap:8px 12px;align-items:center;padding:12px 0}
-.hs-file-info{min-width:0;overflow-wrap:anywhere}.hs-file-info b{font-size:14px;font-weight:600}.hs-file-info .meta{font-size:12px;margin-top:4px;color:var(--mut)}
-.hs-patient-workspace .frow>.bdg{width:36px;height:36px;font-size:11px}.hs-patient-workspace .frow .hs-file-states{justify-content:flex-end;max-width:320px}.hs-file-actions{grid-column:2/-1;display:flex;gap:6px;flex-wrap:wrap;align-items:center}.hs-patient-workspace .hs-file-actions .btn{min-height:32px;font-size:12px;padding:0 10px}.hs-patient-workspace .drop{padding:12px;font-size:13px;border-radius:10px}
-.hs-patient-workspace .pg{margin-top:12px;gap:12px;align-items:start}.hs-patient-workspace .pg .box{margin:0;padding:14px}.hs-patient-workspace .kv{font-size:13px;gap:5px 10px;grid-template-columns:minmax(90px,120px) minmax(0,1fr)}
-.hs-patient-workspace #analyticsPane{margin-top:12px}.hs-patient-workspace .ha-head{gap:12px}.hs-patient-workspace .ha-head h2{font-size:20px}.hs-patient-workspace .ha-head p{font-size:13px}.hs-patient-workspace .ha-controls select{min-height:38px;font-size:13px;padding:6px 10px}.hs-patient-workspace .ha-controls .btn{min-height:38px}.hs-patient-workspace .ha-grid,.hs-patient-workspace .ha-charts{gap:12px;margin-bottom:12px}.hs-patient-workspace .ha-value{font-size:30px;margin-top:6px}.hs-patient-workspace .ha-change{color:#475569;font-size:13px}.hs-patient-workspace .ha-card p{font-size:13px}.hs-patient-workspace .ha-count{margin:10px 0}
-:is(.hs-note-form,.hs-upload-form) .md{width:min(600px,100%);max-height:90dvh;border-radius:14px;font-size:14px}
-:is(.hs-note-form,.hs-upload-form) .md header{padding:18px 20px 8px}
-:is(.hs-note-form,.hs-upload-form) .md h2{font-size:24px}
-:is(.hs-note-form,.hs-upload-form) .md .body{padding:12px 20px;min-height:0}
-:is(.hs-note-form,.hs-upload-form) .f{gap:12px;margin-bottom:12px}
-:is(.hs-note-form,.hs-upload-form) .f label{font-size:13px;gap:5px;min-width:0}
-:is(.hs-note-form,.hs-upload-form) :is(input,textarea,select){font-size:14px;min-height:40px;padding:8px 10px;border-radius:8px;min-width:0}
-.hs-note-form textarea{min-height:110px}.hs-upload-form input[type=file]{font-size:13px;border:1px dashed #9cbdb8;background:#f5faf9;padding:14px 10px}.hs-upload-form input::file-selector-button{border:0;background:#E0F2EF;color:#0b5f53;border-radius:6px;padding:8px 12px;margin-right:8px;cursor:pointer}
-:is(.hs-note-form,.hs-upload-form) .note{font-size:12px}
-:is(.hs-note-form,.hs-upload-form) .md footer{padding:12px 20px;gap:8px}
-:is(.hs-note-form,.hs-upload-form) .btn{min-height:40px;font-size:13px;border-radius:8px;padding:0 14px}
-@media(max-width:650px){.hs-patient-workspace .frow{grid-template-columns:36px minmax(0,1fr)}.hs-patient-workspace .frow .hs-file-states{grid-column:2;justify-content:flex-start}.hs-note-form .f.c2{grid-template-columns:1fr}}
-
-/* Dedicated authentication views */
-.hs-auth-page .top{display:none}.hs-auth-page #app{min-height:100dvh}.hs-auth-layout{display:grid;grid-template-columns:minmax(0, .95fr) minmax(0,1.05fr);min-height:100dvh;background:white;color:#1e293b}.hs-auth-brand{background:#064e4b;color:white;padding:clamp(28px,5vw,72px);display:flex;flex-direction:column;justify-content:space-between;gap:48px}.hs-auth-logo{display:flex;align-items:center;gap:12px;font:600 24px 'Space Grotesk',sans-serif}.hs-auth-brand h1{font-size:clamp(30px,3.4vw,48px);line-height:1.15;max-width:520px}.hs-auth-brand p,.hs-auth-brand small,.hs-auth-brand li{color:#c5e5e1}.hs-auth-brand ul{padding-left:20px;display:grid;gap:12px;margin-top:28px;font-size:14px}.hs-auth-main{display:grid;place-items:center;padding:32px 24px}.hs-auth-form{width:100%;max-width:400px;display:grid;gap:12px;font-size:14px}.hs-auth-form h2{font-size:30px;line-height:1.2}.hs-auth-form p{margin:0}.hs-auth-form label{font-weight:500;margin-top:8px}.hs-auth-form input{width:100%;min-width:0;height:44px;border:1px solid #cbd5d1;border-radius:9px;padding:10px 12px;background:white;font-size:14px}.hs-auth-password{display:flex;gap:8px}.hs-auth-password button,.hs-auth-switch button{background:none;border:0;color:#0b675b;font-weight:600;font-size:14px}.hs-auth-form .btn{min-height:44px;font-size:14px;justify-content:center}.hs-auth-form .btn:disabled{opacity:.65;cursor:wait}.hs-auth-switch{text-align:center;margin:8px 0}.hs-auth-form #authNotice{color:#0b675b}.hs-auth-form #authError:empty,.hs-auth-form #authNotice:empty{display:none}.hs-auth-form>small:last-child{text-align:center}.hs-auth-form .err{color:#b91c1c;overflow-wrap:anywhere}@media(max-width:760px){.hs-auth-layout{grid-template-columns:1fr;min-height:100dvh}.hs-auth-brand{padding:24px;gap:16px}.hs-auth-brand h1{font-size:26px}.hs-auth-brand ul{display:none}.hs-auth-brand p{font-size:14px}.hs-auth-main{padding:32px 20px;align-items:start}}
-
-/* Compact authentication viewport; allow natural scrolling on small screens. */
-.hs-auth-page{padding-bottom:0}
-.hs-auth-page #app{margin:0;padding:0;max-width:none;min-height:100dvh}
-.hs-auth-brand{padding:clamp(20px,3.5vh,40px) clamp(24px,4vw,64px);gap:clamp(12px,3vh,32px)}
-.hs-auth-brand h1{font-size:clamp(26px,min(3.4vw,6vh),44px);margin-bottom:12px}
-.hs-auth-brand ul{margin:16px 0 0;gap:6px}
-.hs-auth-main{padding:20px 24px}
-.hs-auth-form{gap:8px}
-.hs-auth-form h2{font-size:clamp(24px,4.5vh,30px)}
-.hs-auth-form label{margin-top:4px}
-.hs-auth-switch{margin:4px 0}
-.hs-auth-password{position:relative;display:block}
-.hs-auth-password input{padding-right:48px}
-.hs-auth-password button{position:absolute;right:3px;top:50%;transform:translateY(-50%);width:40px;height:38px;display:grid;place-items:center;padding:0;border-radius:6px;color:#64748b}
-.hs-auth-password button:hover{background:#e3f1ee;color:#0b675b}
-.hs-eye-slash{display:none}.hs-auth-password .is-visible .hs-eye-slash{display:block}
-@media(min-width:761px) and (max-height:600px){.hs-auth-brand{padding:16px 24px;gap:12px}.hs-auth-brand ul{margin-top:8px;gap:4px}.hs-auth-main{padding:16px 24px}.hs-auth-form{gap:6px}}
-@media(max-width:760px){.hs-auth-brand{padding:20px;gap:12px}.hs-auth-brand h1{font-size:26px}.hs-auth-main{padding:24px 20px}}
+/* Sign-in and account creation */
+.hs-auth-page {padding:0; background:var(--paper)}
+.hs-auth-page .top {display:none}
+.hs-auth-page #app {margin:0; padding:0; max-width:none}
+.hs-auth-layout {display:grid; grid-template-columns:minmax(0,.94fr) minmax(0,1.06fr); min-height:100dvh}
+.hs-auth-brand {
+  display:flex; flex-direction:column; justify-content:space-between; gap:40px;
+  background:var(--deep-teal); color:var(--nav-text); padding:clamp(28px,5vw,80px);
+}
+.hs-auth-intro {max-width:510px}
+.hs-auth-intro h1 {
+  color:var(--surface); font:400 clamp(36px,4.2vw,64px)/1.08 var(--heading-serif);
+  letter-spacing:-.035em; text-wrap:balance;
+}
+.hs-auth-intro p {max-width:400px; margin:24px 0 0; line-height:1.65}
+.hs-auth-brand small {font-size:13px}
+.hs-auth-main {display:grid; place-items:center; padding:36px 24px}
+.hs-auth-form {width:100%; max-width:390px; display:grid; gap:8px; font-size:14px}
+.hs-auth-form h2 {margin-bottom:18px}
+.hs-auth-form label {font-weight:500; margin-top:8px}
+.hs-auth-form p {margin:0; overflow-wrap:anywhere}
+.hs-auth-form #authNotice {color:var(--pd)}
+.hs-auth-form #authError {color:var(--danger)}
+.hs-auth-form p:empty {display:none}
+.hs-auth-form .btn {margin-top:16px}
+.hs-auth-form .btn:disabled {cursor:wait; background:var(--pd)}
+.hs-auth-switch {margin-top:4px; display:flex; align-items:center; flex-wrap:wrap; justify-content:center; gap:6px}
+.hs-auth-switch button, .hs-auth-password button {background:none; border:0; padding:0; min-height:44px}
+.hs-auth-password {position:relative}
+.hs-auth-password input {padding-right:52px}
+.hs-auth-password button {
+  position:absolute; right:2px; top:2px; width:44px; display:grid; place-items:center;
+  border-radius:6px; color:var(--mut);
+}
+.hs-auth-password button:hover {background:var(--tint); color:var(--pd)}
+.hs-eye-slash {display:none}
+.hs-auth-password .is-visible .hs-eye-slash {display:block}
+@media(max-width:760px) {
+  .hs-auth-layout {grid-template-columns:1fr; grid-template-rows:auto 1fr}
+  .hs-auth-brand {
+    gap:12px; padding:calc(20px + env(safe-area-inset-top)) 24px 20px;
+    justify-content:start;
+  }
+  .hs-auth-intro {display:none}
+  .hs-auth-main {align-items:start; padding:clamp(20px,6vh,48px) 24px calc(24px + env(safe-area-inset-bottom))}
+  .hs-auth-form h2 {margin-bottom:10px}
+  .hs-auth-form .btn {margin-top:10px}
+}
+@media(max-width:760px) and (max-height:540px) {
+  .hs-auth-brand {padding-block:12px; gap:6px}
+  .hs-auth-main {padding-top:14px}
+  .hs-auth-form {gap:5px}
+  .hs-auth-form h2 {font-size:28px; margin-bottom:0}
+}
 
 /* Phase 5 patient analytics */
 #analyticsPane .ha-controls{flex-wrap:wrap;gap:10px;align-items:end} #analyticsPane .ha-controls[hidden]{display:none} #analyticsPane .ha-controls input[type=date]{min-width:135px;max-width:100%;font:inherit;padding:8px;border:1px solid var(--line);border-radius:8px} #analyticsPane .ha-head{flex-wrap:wrap} #analyticsPane .ha-interactive{height:250px;width:100%;min-width:0} #analyticsPane .ha-chart{min-width:0} #analyticsPane .ha-grid{gap:12px} #analyticsPane .ha-charts{gap:12px} @media(max-width:700px){#analyticsPane .ha-interactive{height:230px} #analyticsPane .ha-controls label{min-width:0;flex:1 1 130px}}
 
 /* Phase 5 compact clinical workspace */
 #analyticsPane{container-type:inline-size}
-#analyticsPane .ha-head{padding:12px 14px;gap:12px}
-#analyticsPane .ha-head h2{font-size:18px;line-height:1.3;margin:0}
+#analyticsPane .ha-head{padding:0 0 16px;gap:16px;border-bottom:1px solid var(--hairline)}
+#analyticsPane .ha-head h2{font-size:20px;line-height:1.3;margin:0}
 #analyticsPane .ha-head p,#analyticsPane .ha-count{font-size:12px}
 #analyticsPane .ha-controls{gap:8px}
 #analyticsPane .ha-controls label{font-size:12px;gap:4px}
-#analyticsPane .ha-controls select,#analyticsPane .ha-controls .btn{min-height:34px;font-size:12px}
-#analyticsPane .ha-controls select{min-width:120px}
+#analyticsPane .ha-controls select,#analyticsPane .ha-controls .btn{min-height:44px;font-size:14px;border-radius:8px}
+#analyticsPane .ha-controls select{min-width:0;padding:8px 10px}
 #analyticsPane .ha-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px}
-#analyticsPane .ha-card{padding:12px 14px;min-height:108px;overflow-wrap:anywhere}
+#analyticsPane .ha-card{padding:16px 0;min-height:108px;overflow-wrap:anywhere;border-top:1px solid var(--hairline)}
 #analyticsPane .ha-card h3,#analyticsPane .ha-chart h3,#analyticsPane .ha-history h3{font-size:15px;line-height:1.35;margin:0 0 4px}
 #analyticsPane .ha-value{font-size:26px;line-height:1.2;margin:5px 0 6px;font-variant-numeric:tabular-nums}
 #analyticsPane .ha-value small{font-size:12px;white-space:nowrap}
 #analyticsPane .ha-card p,#analyticsPane .ha-chart p,#analyticsPane .ha-history-caption{font-size:12px;line-height:1.4;margin:3px 0}
 #analyticsPane .ha-charts{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:14px}
-#analyticsPane .ha-chart{padding:14px;display:flex;flex-direction:column}
+#analyticsPane .ha-chart{padding:18px 0;display:flex;flex-direction:column;border-top:1px solid var(--hairline)}
 #analyticsPane .ha-interactive{height:210px;touch-action:pan-y}
 #analyticsPane .ha-chart small{font-size:11px;line-height:1.4;margin-top:auto}
-#analyticsPane .ha-history{padding:14px}
+#analyticsPane .ha-history{padding:18px 0;border-top:1px solid var(--hairline)}
 #analyticsPane .ha-table{margin-top:10px}
 #analyticsPane .ha-table table{font-size:13px}
 #analyticsPane .ha-table th,#analyticsPane .ha-table td{padding:9px 10px;min-width:0}
-#analyticsPane .ha-table th{background:#f8fafc}
+#analyticsPane .ha-table th{background:var(--quiet)}
+@media(max-width:760px){#analyticsPane .ha-controls select{font-size:16px}}
 #analyticsPane .ha-source-name{font-size:12px;overflow-wrap:anywhere;max-width:260px}
 #analyticsPane .ha-pagination{margin-top:10px;font-size:12px}
-#analyticsPane .ha-pagination .btn{font-size:12px;padding:7px 12px;min-height:34px}
+#analyticsPane .ha-pagination .btn{font-size:14px;padding:7px 12px;min-height:44px}
 @container (max-width:850px){#analyticsPane .ha-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @container (max-width:620px){#analyticsPane .ha-charts{grid-template-columns:1fr}#analyticsPane .ha-controls select{min-width:0}}
 @container (max-width:350px){#analyticsPane .ha-grid{grid-template-columns:1fr}}

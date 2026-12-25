@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <title>HealthSphere</title>
+  <circle cx="24" cy="24" r="23" fill="#fbfaf6"/>
+  <path fill="#073e3b" d="M24 4a20 20 0 1 0 0 40 20 20 0 0 0 0-40"/>
+  <path fill="#fbfaf6" d="M14 13h5v9h5a5 5 0 0 0 5-5v-4h5v4c0 6-4 10-10 10h-5v8h-5z"/>
+  <path fill="#91d1bf" d="M29 29c2-.7 3.6-1.9 5-3.5V35h-5z"/>
+</svg>

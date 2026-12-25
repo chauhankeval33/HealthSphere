@@ -65,9 +65,9 @@ function chatStorageKey(patientId) {
   return `hs_chat_${patientId}`;
 }
 
-async function loadPatients() {
+async function fetchPatients() {
   const result = await apiRequest('/api/patients/');
-  const patients = (result.patients || []).map(patient => ({
+  return (result.patients || []).map(patient => ({
     id: String(patient.id),
     name: patient.full_name || '',
     dob: patient.date_of_birth || '',
@@ -86,9 +86,12 @@ async function loadPatients() {
     chatHistoryLoaded: false,
     tab: 'ask'
   }));
-  P.splice(0, P.length, ...patients);
-  console.log('Patients loaded:', P.length);
-  return patients;
+}
+
+async function loadPatients() {
+  const token = authToken;
+  const patients = await fetchPatients();
+  if (token === authToken) P.splice(0, P.length, ...patients);
 }
 
 function mapBackendDocument(doc) {
@@ -117,10 +120,12 @@ function mapBackendDocument(doc) {
 }
 
 async function loadPatientDetails(patientId) {
-  const result = await apiRequest(`/api/patients/${encodeURIComponent(patientId)}`);
+  const token = authToken;
+  const path = `/api/patients/${encodeURIComponent(patientId)}`;
+  const [result, notesResult, documentsResult] = await Promise.all([
+    apiRequest(path), apiRequest(path + '/notes/'), apiRequest(path + '/documents')
+  ]);
   const patient = result.patient || result;
-  const notesResult = await apiRequest(`/api/patients/${encodeURIComponent(patientId)}/notes/`);
-  const documentsResult = await apiRequest(`/api/patients/${encodeURIComponent(patientId)}/documents`);
   const backendDocuments = documentsResult.documents || documentsResult.data || [];
   const patientFiles = backendDocuments.map(mapBackendDocument);
   const visitNotes = (notesResult.notes || []).map(note => ({
@@ -147,11 +152,11 @@ async function loadPatientDetails(patientId) {
     chatHistoryLoaded: false, tab: 'ask'
   };
 
+  if (token !== authToken) return;
   const existingIndex = P.findIndex(p => p.id === patientRecord.id);
   if (existingIndex !== -1) P[existingIndex] = patientRecord;
   else P.push(patientRecord);
 
-  console.log('Patient details loaded:', patientRecord);
   console.log('Visit notes loaded:', visitNotes.length);
   console.log('Documents loaded:', patientFiles.length);
   return patientRecord;
@@ -164,26 +169,39 @@ const src = p => [
   ...p.files.map(f => ({ ...f, kind: f.ext, sub: f.type }))
 ].sort((a, b) => b.date.localeCompare(a.date));
 
-const tint = p => 't' + (P.indexOf(p) % 4);
-
 /* ---------- Home ---------- */
 
-const card = p => {
+function patientMeta(p) {
   const years = age(p.dob);
-  const meta = [Number.isFinite(years) && years >= 0 ? `${years} yrs` : 'Age unknown',
+  return [
+    Number.isFinite(years) ? `${years} yrs` : '',
     p.sex !== 'Not specified' ? p.sex : '',
-    p.bg !== 'Not specified' ? `Blood ${p.bg}` : ''].filter(Boolean).join(' · ');
-  return `<article class="card hs-patient-card">
-    <div class="hs-patient-top"><a class="who" href="#/patient/${encodeURIComponent(p.id)}">
-      <span class="av ${tint(p)}">${esc(ini(p.name))}</span>
-      <div><b>${esc(p.name)}</b><div class="mut">${esc(meta)}</div></div>
-    </a><details class="hs-patient-menu"><summary aria-label="Actions for ${esc(p.name)}" title="Patient actions">${sv('<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>')}</summary>
-      <button class="btn danger" data-act="deletepatient" data-id="${esc(p.id)}">Delete patient</button></details></div>
-    <div class="hs-record" title="${esc(p.id)}">Record ${esc(p.id.slice(0,8))}</div>
-    <p class="cond">${esc(p.cond.join(', ') || 'No conditions recorded')}</p>
-    <div class="foot"><span>Updated ${esc(p.upd)}</span><a class="hs-open-patient" href="#/patient/${encodeURIComponent(p.id)}">Open workspace ${ic.arrow}</a></div>
+    p.bg !== 'Not specified' ? `Blood ${p.bg}` : ''
+  ].filter(Boolean);
+}
+
+function actionMenu(label, actions) {
+  return `<details class="hs-patient-menu">
+    <summary aria-label="${esc(label)}" title="${esc(label)}">${sv('<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>')}</summary>
+    <div class="hs-menu-actions">${actions}</div>
+  </details>`;
+}
+
+function patientRow(p) {
+  const record = `Record ${p.id.slice(0, 8)}`;
+  return `<article class="hs-directory-row">
+    <a class="hs-patient-row" href="#/patient/${encodeURIComponent(p.id)}">
+      <span class="hs-initials" aria-hidden="true">${esc(ini(p.name))}</span>
+      <span class="hs-row-name"><b>${esc(p.name)}</b>
+        <small title="${esc(p.id)}">${esc([record, ...patientMeta(p)].join(' · '))}</small>
+      </span>
+      <span class="hs-conditions">${esc(p.cond.join(', ') || 'No conditions recorded')}</span>
+      <span class="hs-updated">Updated ${esc(p.upd)}</span>
+      ${ic.arrow}
+    </a>
+    ${actionMenu('Actions for ' + p.name, `<button class="btn danger" data-act="deletepatient" data-id="${esc(p.id)}">Delete patient</button>`)}
   </article>`;
-};
+}
 
 function showDeletePatientConfirmation(patientId) {
   const patient = P.find(item => item.id === patientId);
@@ -252,29 +270,39 @@ async function deletePatient(patientId, button) {
   }
 }
 
+function filterPatients(patients, query) {
+  const q = query.trim().toLowerCase();
+  return patients.filter(p => [p.name, p.phone, p.id, ...p.cond].join(' ').toLowerCase().includes(q));
+}
+
 function drawList() {
   const target = $('#list');
   if (!target) return;
-  const q = ($('#q')?.value || '').trim().toLowerCase();
-  const r = P.filter(p => [p.name, p.phone, p.id, ...p.cond].join(' ').toLowerCase().includes(q));
-  target.innerHTML = r.map(card).join('') || '<p class="empty">No matching patient records.</p>';
+  const r = filterPatients(P, $('#q')?.value || '');
+  target.innerHTML = r.map(patientRow).join('') || `<p class="hs-empty">${P.length ? 'No matching patients. Try a different search.' : 'Add your first patient to start a record.'}</p>`;
   const count = $('#hs-patient-count');
-  if (count) count.textContent = `${r.length} of ${P.length} patient records`;
+  if (count) count.textContent = `${r.length} of ${P.length} patients`;
 }
 
 function home() {
   $('#app').innerHTML = `<section class="wrap hs-patients">
-    <div class="hs-patient-heading"><div><h1 class="h1">Patients</h1><p class="sub">Manage private patient workspaces, reports and visit notes.</p></div>
-    <button class="btn pri" data-act="new">${ic.plus} New patient</button></div>
-    <div class="hs-patient-tools"><label class="search">${ic.search}<input id="q" type="search" placeholder="Search name, condition, phone or ID" aria-label="Search patients"></label><span id="hs-patient-count" role="status"></span></div>
-    <div class="grid" id="list"></div>
+    <div class="hs-dash-head">
+      <h1>Patients</h1>
+      <label class="search">${ic.search}<input id="q" type="search" placeholder="Search name, condition, phone or ID" aria-label="Search patients"></label>
+      <button class="btn pri" data-act="new">${ic.plus} New patient</button>
+    </div>
+    <div id="hs-patient-count" role="status"></div>
+    <div id="list"></div>
   </section>`;
   drawList();
 }
 
 document.addEventListener('click', e => {
   document.querySelectorAll('.hs-patient-menu[open]').forEach(menu => {
-    if (!menu.contains(e.target) || e.target.closest('[data-act="deletepatient"]')) menu.open = false;
+    if (!menu.contains(e.target) || e.target.closest('button')) {
+      if (menu.contains(e.target)) menu.querySelector('summary').focus();
+      menu.open = false;
+    }
   });
 });
 document.addEventListener('keydown', e => {
@@ -317,8 +345,23 @@ function stopReadinessPolling() {
 }
 function refreshFileUI(p) {
   if (curr() !== p || !authToken) return;
-  if (p.tab === 'files' && $('#pane')) $('#pane').innerHTML = pane(p, src(p));
-  if (p.tab === 'ask' && $('.klist')) $('.klist').innerHTML = src(p).map(row).join('') || '<p class="mut">No files or notes yet.</p>';
+  const fileCount = $('#t-files .cnt');
+  if (fileCount) fileCount.textContent = p.files.length;
+  if (p.tab === 'files' && $('#pane') && !$('.hs-patient-menu[open]')) {
+    const focused = document.activeElement;
+    const action = focused.dataset.act;
+    const id = focused.dataset.id;
+    $('#pane').innerHTML = pane(p, src(p));
+    if (action && id && !focused.isConnected) {
+      const button = [...$('#pane').querySelectorAll('button')].find(b => b.dataset.act === action && b.dataset.id === id);
+      button?.focus({preventScroll:true});
+    }
+  }
+  if (p.tab === 'ask' && $('.klist')) {
+    const sources = src(p);
+    $('.side .lbl small').textContent = `${sources.length} items`;
+    $('.klist').innerHTML = sources.map(row).join('') || '<p class="mut">No files or notes yet.</p>';
+  }
 }
 function startReadinessPolling(p) {
   stopReadinessPolling();
@@ -426,6 +469,11 @@ document.addEventListener('click', event => {
   const patient = curr();
   if (!patient) return;
 
+  const menu = button.closest('details');
+  if (menu) {
+    menu.open = false;
+    $('summary', menu).focus();
+  }
   button.disabled = true;
 
   deleteDocument(patient, button.dataset.id).finally(() => {
@@ -434,38 +482,65 @@ document.addEventListener('click', event => {
 }, true);
 
 function detail(p) {
-  const S = src(p);
   const tabs = [
-    ['ask', 'Ask'], ['visits', 'Visits & notes', p.notes.length],
-    ['files', 'Files', p.files.length], ['analytics', 'Analytics'], ['profile', 'Profile']
+    ['ask', 'Ask AI'], ['files', 'Reports', p.files.length],
+    ['visits', 'Visit notes', p.notes.length], ['analytics', 'Analytics'], ['profile', 'Profile']
   ];
 
   $('#app').innerHTML = `<section class="wrap hs-patient-workspace">
     <a class="back" href="#/patients">${ic.back} All patients</a>
     <div class="phead">
-      <span class="av big ${tint(p)}">${ini(p.name)}</span>
+      <span class="hs-initials" aria-hidden="true">${esc(ini(p.name))}</span>
       <div class="pinfo">
         <h1 class="nm">${esc(p.name)}</h1>
-        <p class="mut" style="margin:4px 0 0">${esc([age(p.dob) === '—' ? 'Age unknown' : `${age(p.dob)} yrs`, p.sex !== 'Not specified' ? p.sex : '', p.bg && !['Unknown', 'Not specified'].includes(p.bg) ? `Blood ${p.bg}` : '', `Record ${String(p.id).slice(0,8)}`, `Patient since ${fd(p.since)}`].filter(Boolean).join(' · '))}</p>
+        <p class="hs-patient-meta">${[...patientMeta(p), `Record ${p.id.slice(0, 8)}`, `Patient since ${p.since}`].map(item => `<span>${esc(item)}</span>`).join('')}</p>
       </div>
       <div class="acts">
         <button class="btn" data-act="upload">${ic.up} Upload files</button>
         <button class="btn pri" data-act="addnote">${ic.plus} Add visit note</button>
       </div>
     </div>
-    <div class="tabs" role="tablist">
-      ${tabs.map(t => `<button class="tab" role="tab" id="t-${t[0]}" aria-selected="${p.tab === t[0]}" tabindex="${p.tab === t[0] ? 0 : -1}" data-act="tab" data-v="${t[0]}">${t[1]}${t[2] !== undefined ? `<span class="cnt">${t[2]}</span>` : ''}</button>`).join('')}
+    <div class="tabs" role="tablist" aria-label="Patient record">
+      ${tabs.map(t => `<button class="tab" role="tab" aria-controls="pane" id="t-${t[0]}" aria-selected="${p.tab === t[0]}" tabindex="${p.tab === t[0] ? 0 : -1}" data-act="tab" data-v="${t[0]}">${t[1]}${t[2] !== undefined ? `<span class="cnt">${t[2]}</span>` : ''}</button>`).join('')}
+      <span class="hs-tab-line" aria-hidden="true"></span>
     </div>
-    <div id="pane" role="tabpanel">${pane(p, S)}</div>
+    <div id="pane" role="tabpanel" tabindex="0"></div>
   </section>`;
 
-  $('.tab[aria-selected=true]')?.scrollIntoView({ inline: 'center', block: 'nearest' });
+  const tabsElement = $('.tabs');
+  const observer = new ResizeObserver(() => {
+    if (!tabsElement.isConnected) return observer.disconnect();
+    positionTabLine(tabsElement);
+  });
+  tabsElement.querySelectorAll('.tab').forEach(tab => observer.observe(tab));
+  showPatientTab(p);
+  startReadinessPolling(p);
+}
+
+function positionTabLine(tabs) {
+  const active = $('[aria-selected=true]', tabs);
+  const line = $('.hs-tab-line', tabs);
+  line.style.transform = `translateX(${active.offsetLeft}px) scaleX(${active.offsetWidth})`;
+}
+
+function showPatientTab(p) {
+  const tabs = $('.tabs');
+  for (const button of tabs.querySelectorAll('.tab')) {
+    const selected = button.dataset.v === p.tab;
+    button.setAttribute('aria-selected', String(selected));
+    button.tabIndex = selected ? 0 : -1;
+  }
+  const active = $('#t-' + p.tab);
+  const panel = $('#pane');
+  panel.setAttribute('aria-labelledby', active.id);
+  panel.innerHTML = pane(p, src(p));
+  positionTabLine(tabs);
+  active.scrollIntoView({ inline: 'nearest', block: 'nearest' });
   if (p.tab === 'ask') {
     drawChat(p);
     restoreChatHistory(p);
   }
   if (p.tab === 'analytics') loadAnalytics(p);
-  startReadinessPolling(p);
 }
 
 const row = s => `<button class="src" data-act="src" data-id="${esc(s.id)}" data-k="${esc(s.kind)}">
@@ -484,16 +559,16 @@ if (p.tab === 'ask') {
           <textarea id="ta" rows="1" placeholder="e.g. How has HbA1c changed since the last three visits?" aria-label="Ask a question about this patient"></textarea>
           <button class="send" data-act="send" aria-label="Send question">${ic.arrow}</button>
         </div>
-        <p class="fine">Grounded in this patient's record only. Always verify against source documents before clinical decisions.</p>
+        <p class="fine">Check answers against the original records before making clinical decisions.</p>
       </div>
     </div>
 
     <aside class="side">
       <div class="box" style="margin:0">
-        <h3 class="lbl">Knowledge <small>${p.files.length} files · ${p.notes.length} notes</small></h3>
+        <h3 class="lbl">Sources <small>${S.length} items</small></h3>
         <div class="klist">${S.map(row).join('') || '<p class="mut">No files or notes yet. Add a visit note or upload a report to get started.</p>'}</div>
         <div class="pair">
-          <button class="btn" data-act="upload">Add files</button>
+          <button class="btn" data-act="upload">Upload files</button>
           <button class="btn" data-act="addnote">Add note</button>
         </div>
       </div>
@@ -514,27 +589,27 @@ if (p.tab === 'ask') {
   }
 
   if (p.tab === 'files') {
-    return `<div class="box" style="margin-top:24px">
+    return `<div class="hs-reports">
       ${p.files.map(f => `<div class="frow">
         <span class="bdg">${esc(f.ext)}</span>
         <div class="hs-file-info"><b>${esc(f.name)}</b><div class="meta">${esc(f.type)} · Uploaded ${fd(f.date)} · ${esc(f.size)}</div></div><div class="hs-file-states">${statusMarkup(f)}${extractionMarkup(f)}</div><div class="hs-file-actions">
         ${f.can_retry || retrying.has(f.id) ? `<button class="btn" data-act="retryindex" data-id="${esc(f.id)}" ${retrying.has(f.id) ? "disabled" : ""}>${retrying.has(f.id) ? "Retrying…" : "Retry indexing"}</button>` : ""}
+        <button class="btn pri" data-act="src" data-id="${esc(f.id)}" data-k="${esc(f.ext)}">Preview</button>
         <button class="btn" data-act="analyze" data-id="${esc(f.id)}">Analyze</button>
-        <button class="btn" data-act="history" data-id="${esc(f.id)}">History</button>
-        <button class="btn" data-act="src" data-id="${esc(f.id)}" data-k="${esc(f.ext)}">Preview</button>
+        ${actionMenu('Actions for ' + f.name, `<button class="btn" data-act="history" data-id="${esc(f.id)}">Analysis history</button>
         <button class="btn hs-delete-file"
           data-act="deletedocument"
           data-id="${esc(f.id)}"
           ${['pending', 'indexing'].includes(f.indexing_status) || retrying.has(f.id) || extracting.has(f.id) || ['queued','processing'].includes(f.extraction_status) ? 'disabled' : ''}>
           Delete
-        </button></div>
-      </div>`).join('') || '<p class="mut">No files yet.</p>'}
-      <div class="drop">Add documents <button class="btn" data-act="upload" style="margin-left:6px">Tap to upload</button></div>
+        </button>`)}
+        </div>
+      </div>`).join('') || '<p class="hs-empty">No reports yet. Upload a PDF or image to start.</p>'}
     </div>`;
   }
 
   const kv = o => `<dl class="kv">${o.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v || '\u2014')}</dd>`).join('')}</dl>`;
-  return `<div style="display:flex;justify-content:flex-end;margin-bottom:12px">
+  return `<div class="hs-profile-head">
     <button class="btn pri" data-act="editpatient">Edit patient</button>
   </div>
   <div class="pg">
@@ -750,7 +825,7 @@ function drawChat(p, focusLatest = false) {
   if (!p.chat.length) {
     m.innerHTML = `<div class="hero">
       <h2>Ask about ${esc(p.name.split(' ')[0])}&rsquo;s health</h2>
-      <p>Answers are generated using this patient's indexed records, uploaded documents and available clinical notes, with source references you can check.</p>
+      <p>Ask about reports and visit notes. Open a source to check the answer.</p>
       <div class="chips">
         ${CHIPS.map(c => `<button class="chip" data-act="chip" data-q="${esc(c)}">${esc(c)}</button>`).join('')}
       </div>
@@ -971,13 +1046,30 @@ async function ask(p, question) {
 const layer = () => $('#layer');
 
 function open(html, cls = '') {
-  layer().innerHTML = `<div class="ov ${cls}" data-act="bg"><div class="md" role="dialog" aria-modal="true">${html}</div></div>`;
+  close();
+  const dialog = document.createElement('dialog');
+  dialog.className = `ov ${cls}`;
+  dialog.setAttribute('aria-labelledby', 'dialogTitle');
+  dialog.innerHTML = `<div class="md">${html}</div>`;
+  $('h2', dialog).id = 'dialogTitle';
+  layer().append(dialog);
+  dialog.addEventListener('click', event => {
+    if (event.target === dialog) close();
+  });
+  dialog.addEventListener('cancel', event => {
+    event.preventDefault();
+    close();
+  });
   document.body.style.overflow = 'hidden';
-  $('.md input,.md textarea,.md button', layer())?.focus();
+  dialog.showModal();
+  return dialog;
 }
 
 function close() {
-  layer().innerHTML = '';
+  const dialog = $('dialog', layer());
+  if (!dialog) return;
+  dialog.close();
+  dialog.remove();
   document.body.style.overflow = '';
 }
 
@@ -1095,6 +1187,37 @@ function editNote(p, noteId) {
   $('#nb').value = note.body || '';
 }
 
+async function uploadDocuments(patientId, files, button) {
+  const uploaded = [];
+  let failures = 0;
+  for (const file of files) {
+    if (!button.isConnected) break;
+    const body = new FormData();
+    body.append('file', file);
+    try {
+      const result = await apiRequest(`/api/patients/${encodeURIComponent(patientId)}/documents`, {
+        method: 'POST', body
+      });
+      const doc = result.document;
+      uploaded.push(mapBackendDocument({
+        ...doc,
+        indexing_status: doc.indexing_status || (result.indexing_scheduled ? 'pending' : 'unknown'),
+        can_retry: true,
+        extraction_status: result.extraction_scheduled ? 'queued' : 'pending',
+        extraction_scheduled: result.extraction_scheduled === true
+      }));
+    } catch {
+      failures++;
+    }
+  }
+  if (button.isConnected) {
+    toast(failures
+      ? `${uploaded.length} uploaded, ${failures} failed. Select the failed files to retry.`
+      : `${uploaded.length} ${uploaded.length === 1 ? 'file' : 'files'} uploaded.`);
+  }
+  return uploaded;
+}
+
 function upload() {
   open(`<header><h2>Upload files</h2></header>
     <div class="body"><div class="f">
@@ -1106,47 +1229,127 @@ function upload() {
 
 /* ---------- Secure document preview ---------- */
 
-async function preview(p, id, k) {
-  const s = src(p).find(x => String(x.id) === String(id));
-  if (!s) {
+async function renderPdf(dialog, url, signal, fail) {
+  const base = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/';
+  const pdf = await import(base + 'pdf.min.mjs');
+  if (!dialog.open) return;
+  pdf.GlobalWorkerOptions.workerSrc = base + 'pdf.worker.min.mjs';
+  const task = pdf.getDocument({url, isEvalSupported:false, enableXfa:false});
+  signal.addEventListener('abort', () => task.destroy(), {once:true});
+  const doc = await task.promise;
+  if (!dialog.open) return;
+
+  const content = $('#previewContent', dialog);
+  const footer = $('footer', dialog);
+  const canvas = document.createElement('canvas');
+  canvas.setAttribute('role', 'img');
+  const controls = document.createElement('div');
+  controls.className = 'hs-pdf-controls';
+  controls.innerHTML = `<button class="btn" aria-label="Previous page">‹</button>
+    <span role="status"></span><button class="btn" aria-label="Next page">›</button>
+    <button class="btn" aria-label="Zoom out">−</button><button class="btn" aria-label="Zoom in">+</button>`;
+  const [previous, next, smaller, larger] = controls.querySelectorAll('button');
+  const pageLabel = $('span', controls);
+  if (doc.numPages === 1) previous.hidden = next.hidden = true;
+  footer.prepend(controls);
+  content.replaceChildren(canvas);
+  let number = 1;
+  let zoom = 1;
+
+  async function draw() {
+    controls.querySelectorAll('button').forEach(button => button.disabled = true);
+    pageLabel.textContent = `Page ${number} of ${doc.numPages}`;
+    const page = await doc.getPage(number);
+    if (!dialog.open) return;
+    const width = page.getViewport({scale:1}).width;
+    const scale = (content.clientWidth - 24) / width * zoom;
+    const viewport = page.getViewport({scale});
+    const density = Math.min(devicePixelRatio, 2, Math.sqrt(12000000 / (viewport.width * viewport.height)));
+    canvas.width = Math.ceil(viewport.width * density);
+    canvas.height = Math.ceil(viewport.height * density);
+    canvas.style.width = viewport.width + 'px';
+    canvas.setAttribute('aria-label', `Page ${number} of ${doc.numPages}`);
+    await page.render({
+      canvasContext: canvas.getContext('2d'), viewport,
+      transform: [density, 0, 0, density, 0, 0]
+    }).promise;
+    content.scrollTo(0, 0);
+    previous.disabled = number === 1;
+    next.disabled = number === doc.numPages;
+    smaller.disabled = zoom <= 0.75;
+    larger.disabled = zoom >= 3;
+  }
+  previous.onclick = () => { number--; draw().catch(fail); };
+  next.onclick = () => { number++; draw().catch(fail); };
+  smaller.onclick = () => { zoom -= 0.25; draw().catch(fail); };
+  larger.onclick = () => { zoom += 0.25; draw().catch(fail); };
+  await draw();
+}
+
+async function preview(p, id, kind) {
+  const source = src(p).find(item => String(item.id) === String(id) && item.kind === kind);
+  if (!source) {
     toast('Document not found');
     return;
   }
 
-  open(`<header><h2 style="font-size:22px;overflow-wrap:anywhere">${esc(s.name)}</h2>
-    <p class="mut">${esc(s.sub || s.type || 'Document')} · ${fd(s.date)}</p></header>
-    <div class="body" id="previewContent"><p class="mut">Generating secure preview link...</p></div>
-    ${foot(['close', 'Close'])}`, 'dr');
+  const note = source.kind === 'NOTE';
+  const dialog = open(`<header>
+      <div><h2>${esc(source.name)}</h2>
+        <p class="mut">${esc(source.sub || source.type || 'Document')} · ${fd(source.date)}</p>
+      </div>
+      <button class="btn" data-act="close" autofocus>Close</button>
+    </header>
+    <div class="body" id="previewContent">
+      ${note ? `<article class="hs-note-text">${esc(source.body)}</article>`
+        : '<p role="status">Preparing preview…</p>'}
+    </div>
+    ${note ? '' : '<footer hidden><a class="btn" target="_blank" rel="noopener noreferrer">Open original</a></footer>'}`, 'dr');
+  if (note) return;
 
+  const content = $('#previewContent', dialog);
+  const controller = new AbortController();
+  dialog.addEventListener('close', () => controller.abort(), {once:true});
+  const fail = () => {
+    if (!dialog.open) return;
+    controller.abort();
+    $('.hs-pdf-controls', dialog)?.remove();
+    content.innerHTML = '<p role="alert">Unable to display this report. <button class="hs-retry">Retry</button></p>';
+    $('.hs-retry', content).onclick = () => preview(p, id, kind);
+  };
   try {
     const result = await apiRequest(
-      `/api/patients/${encodeURIComponent(p.id)}/documents/${encodeURIComponent(id)}/download`
+      `/api/patients/${encodeURIComponent(p.id)}/documents/${encodeURIComponent(id)}/download`,
+      {signal: controller.signal}
     );
-    if (!result.download_url) throw new Error('Secure download URL was not returned.');
-
-    const previewContent = $('#previewContent');
-    if (!previewContent) return;
-
-    const mimeType = s.mime_type || '';
-    const extension = (s.ext || '').toLowerCase();
-    const safeUrl = esc(result.download_url);
-
-    if (mimeType.startsWith('image/') || ['png', 'jpg', 'jpeg', 'webp'].includes(extension)) {
-      previewContent.innerHTML = `<div style="text-align:center">
-        <img src="${safeUrl}" alt="${esc(s.name)}" style="display:block;max-width:100%;max-height:65vh;object-fit:contain;margin:auto;border-radius:10px">
-      </div>`;
-    } else if (mimeType === 'application/pdf' || extension === 'pdf') {
-      previewContent.innerHTML = `<iframe src="${safeUrl}" title="${esc(s.name)}" style="width:100%;height:65vh;border:0;border-radius:10px"></iframe>`;
+    if (!dialog.open) return;
+    const url = new URL(result.download_url);
+    if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Invalid report link');
+    const footer = $('footer', dialog);
+    $('a', footer).href = url.href;
+    footer.hidden = false;
+    const extension = source.ext.toLowerCase();
+    if (source.mime_type.startsWith('image/') || ['png', 'jpg', 'jpeg', 'webp'].includes(extension)) {
+      const image = new Image();
+      image.alt = source.name;
+      image.onerror = fail;
+      image.src = url.href;
+      const zoom = document.createElement('button');
+      zoom.className = 'btn';
+      zoom.textContent = 'Actual size';
+      zoom.onclick = () => {
+        const enlarged = content.classList.toggle('hs-actual-size');
+        zoom.textContent = enlarged ? 'Fit to panel' : 'Actual size';
+      };
+      footer.prepend(zoom);
+      content.replaceChildren(image);
+    } else if (source.mime_type === 'application/pdf' || extension === 'pdf') {
+      await renderPdf(dialog, url.href, controller.signal, fail);
     } else {
-      previewContent.innerHTML = `<p>Preview is not supported for this file type.</p><a href="${safeUrl}" target="_blank" rel="noopener noreferrer">Open document</a>`;
+      content.textContent = 'Use Open original to view this file.';
     }
-  } catch (error) {
-    console.error('Document preview failed:', error);
-    const previewContent = $('#previewContent');
-    if (previewContent) {
-      previewContent.innerHTML = `<p class="mut">Unable to load this document preview.</p><p class="err">${esc(error.message)}</p>`;
-    }
-    toast('Unable to preview document');
+  } catch {
+    fail();
   }
 }
 
@@ -1188,9 +1391,8 @@ async function analyzeDocument(p, documentId) {
     return;
   }
 
-  open(`${analysisModalHeader(file.name, 'Please wait')}
-    <div class="body" id="analysisContent"><p class="mut">Gemini is analyzing this document. Please wait...</p>
-    <p class="note">Do not close this window while the request is running.</p></div>${foot(['close', 'Close'])}`);
+  const dialog = open(`${analysisModalHeader(file.name, 'Please wait')}
+    <div class="body" id="analysisContent"><p role="status">Analyzing this report…</p></div>${foot(['close', 'Close'])}`);
 
   try {
     const result = await apiRequest(
@@ -1198,13 +1400,16 @@ async function analyzeDocument(p, documentId) {
       { method: 'POST' }
     );
     console.log('AI document analysis completed:', result);
-    if (!$('#analysisContent')) return;
-    layer().innerHTML = `<div class="ov" data-act="bg"><div class="md" role="dialog" aria-modal="true">${renderAnalysisResult(result, file.name)}</div></div>`;
+    if (!dialog.open) return;
+    $('.md', dialog).innerHTML = renderAnalysisResult(result, file.name);
+    $('h2', dialog).id = 'dialogTitle';
+    $('[data-act="close"]', dialog).focus();
     typesetAnalysis();
     toast('Document analysis completed and saved');
   } catch (error) {
     console.error('AI document analysis failed:', error);
-    const content = $('#analysisContent');
+    if (!dialog.open) return;
+    const content = $('#analysisContent', dialog);
     if (content) {
       content.innerHTML = `<p class="err">Unable to analyze this document.</p><p class="mut">${esc(error.message)}</p><p class="note">You can close this window and try again.</p>`;
     }
@@ -1230,7 +1435,7 @@ async function loadDocumentAnalysisHistory(p, documentId) {
     return;
   }
 
-  open(`${analysisModalHeader(file.name, 'Saved analysis history')}
+  const dialog = open(`${analysisModalHeader(file.name, 'Saved analysis history')}
     <div class="body" id="analysisHistoryContent"><p class="mut">Loading saved analyses...</p></div>
     ${foot(['close', 'Close'])}`);
 
@@ -1238,7 +1443,8 @@ async function loadDocumentAnalysisHistory(p, documentId) {
     const result = await apiRequest(
       `/api/patients/${encodeURIComponent(p.id)}/documents/${encodeURIComponent(documentId)}/analyses`
     );
-    const content = $('#analysisHistoryContent');
+    if (!dialog.open) return;
+    const content = $('#analysisHistoryContent', dialog);
     if (!content) return;
     const analyses = result.analyses || [];
 
@@ -1258,7 +1464,8 @@ async function loadDocumentAnalysisHistory(p, documentId) {
     typesetAnalysis();
   } catch (error) {
     console.error('Unable to load analysis history:', error);
-    const content = $('#analysisHistoryContent');
+    if (!dialog.open) return;
+    const content = $('#analysisHistoryContent', dialog);
     if (content) content.innerHTML = `<p class="err">Unable to load saved analyses.</p><p class="mut">${esc(error.message)}</p>`;
     toast('Unable to load analysis history');
   }
@@ -1268,7 +1475,31 @@ async function loadDocumentAnalysisHistory(p, documentId) {
 
 const API_BASE = (window.HEALTHSPHERE_CONFIG?.API_BASE_URL || 'http://127.0.0.1:8000').replace(/\/+$/, '');
 let authToken = sessionStorage.getItem('hs_access_token') || '';
-let authUser = null;
+const patientScripts = new Map();
+
+function loadPatientScript(url) {
+  if (!patientScripts.has(url)) {
+    const script = document.createElement('script');
+    script.src = url;
+    patientScripts.set(url, new Promise(resolve => {
+      script.onload = resolve;
+      script.onerror = () => {
+        patientScripts.delete(url);
+        resolve();
+      };
+      document.head.append(script);
+    }));
+  }
+  return patientScripts.get(url);
+}
+
+function loadReportTools() {
+  return Promise.all([
+    loadPatientScript('https://cdn.jsdelivr.net/npm/marked@15.0.12/marked.min.js'),
+    loadPatientScript('https://cdn.jsdelivr.net/npm/dompurify@3.2.6/dist/purify.min.js'),
+    loadPatientScript('https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-mml-chtml.js')
+  ]);
+}
 
 async function apiRequest(path, options = {}) {
   const headers = { ...(options.headers || {}) };
@@ -1277,6 +1508,10 @@ async function apiRequest(path, options = {}) {
 
   const response = await fetch(`${API_BASE}${path}`, { ...options, headers });
   const result = await response.json().catch(() => ({}));
+  if (response.status === 401 && headers.Authorization === `Bearer ${authToken}` && authToken) {
+    logout();
+    toast('Your session has expired. Please sign in again.');
+  }
   if (!response.ok) throw new Error(result.detail || result.message || 'Something went wrong');
   return result;
 }
@@ -1287,20 +1522,19 @@ function showAuth(mode = 'login', emailValue = '', notice = '') {
   close();
   document.body.classList.add('hs-auth-page');
   $('#app').innerHTML = `<section class="hs-auth-layout">
-    <aside class="hs-auth-brand"><div class="hs-auth-logo"><span class="logo">+</span> HealthSphere</div>
-      <div><h1>Healthcare intelligence, simplified.</h1><p>Patient records, medical reports and AI-powered insights in one workspace.</p>
-      <ul><li>Private patient workspaces</li><li>Medical report analytics</li><li>AI-powered document assistant</li></ul></div>
-      <small>Demo project · Fictional patient data only</small></aside>
+    <aside class="hs-auth-brand"><div class="hs-auth-logo"><img class="logo" src="healthsphere.svg" alt=""> HealthSphere</div>
+      <div class="hs-auth-intro"><h1>Patient records, reports and visit notes.</h1>
+        <p>Open a patient’s file, review their reports and ask questions about their documents.</p>
+      </div>
+      <small>Demo workspace. Use fictional patient data only.</small></aside>
     <div class="hs-auth-main"><form id="authForm" class="hs-auth-form">
-      <h2>${signup ? 'Create your account' : 'Welcome back'}</h2>
-      <p class="mut">${signup ? 'Create your private HealthSphere workspace.' : 'Sign in to your HealthSphere workspace.'}</p>
-      <label for="authEmail">Email address</label><input id="authEmail" type="email" autocomplete="email" placeholder="you@example.com" required>
-      <label for="authPassword">Password</label><div class="hs-auth-password"><input id="authPassword" type="password" autocomplete="${signup ? 'new-password' : 'current-password'}" placeholder="Enter your password" minlength="8" maxlength="128" required><button type="button" id="authReveal" aria-label="Show password" title="Show password"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/><path class="hs-eye-slash" d="M3 3l18 18"/></svg></button></div>
+      <h2>${signup ? 'Create an account' : 'Sign in'}</h2>
+      <label for="authEmail">Email address</label><input id="authEmail" type="email" name="email" autocomplete="username" autocapitalize="none" placeholder="you@example.com" required>
+      <label for="authPassword">Password</label><div class="hs-auth-password"><input id="authPassword" type="password" name="password" autocomplete="${signup ? 'new-password' : 'current-password'}" placeholder="Enter your password" minlength="8" maxlength="128" required><button type="button" id="authReveal" aria-label="Show password" title="Show password"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/><path class="hs-eye-slash" d="M3 3l18 18"/></svg></button></div>
       ${signup ? '<small class="mut">Use at least 8 characters.</small>' : ''}
       <p id="authError" class="err" role="alert"></p><p id="authNotice" role="status"></p>
       <button class="btn pri" type="submit" id="authSubmit">${signup ? 'Create account' : 'Sign in'}</button>
       <div class="hs-auth-switch">${signup ? 'Already have an account?' : 'New to HealthSphere?'} <button type="button" id="authToggle">${signup ? 'Sign in' : 'Create an account'}</button></div>
-      <small class="mut">Demo only. Do not enter real patient data.</small>
     </form></div></section>`;
   window.scrollTo(0, 0);
   $('#authEmail').value = emailValue;
@@ -1324,70 +1558,48 @@ function showAuth(mode = 'login', emailValue = '', notice = '') {
     const submit = $('#authSubmit'), toggle = $('#authToggle'), errorElement = $('#authError');
     authBusy = true;
     submit.disabled = toggle.disabled = true;
-    submit.textContent = 'Please wait…';
+    submit.textContent = signup ? 'Creating account…' : 'Signing in…';
+    const status = $('#authNotice');
+    status.textContent = '';
+    const slowRequest = setTimeout(() => {
+      status.textContent = 'The server is taking longer than usual. Please keep this page open.';
+    }, 5000);
     errorElement.textContent = '';
     try {
+      const credentials = {
+        method: 'POST', body: JSON.stringify({email, password}), signal: AbortSignal.timeout(90000)
+      };
       if (signup) {
-        const result = await apiRequest('/api/auth/signup', {method:'POST', body:JSON.stringify({email,password})});
+        const result = await apiRequest('/api/auth/signup', credentials);
         showAuth('login', email, result.message || 'Account request submitted. Check your email if confirmation is required.');
         return;
       }
-      const result = await apiRequest('/api/auth/login', {method:'POST', body:JSON.stringify({email,password})});
+      const result = await apiRequest('/api/auth/login', credentials);
       if (!result.access_token) throw new Error('Login did not return a session.');
+      sessionStorage.setItem('hs_access_token', result.access_token);
       authToken = result.access_token;
-      try {
-        authUser = await apiRequest('/api/auth/me');
-        P.splice(0, P.length);
-        await loadPatients();
-        sessionStorage.setItem('hs_access_token', authToken);
-      } catch (error) {
-        authToken = ''; authUser = null; P.splice(0, P.length);
-        sessionStorage.removeItem('hs_access_token');
-        throw new Error('Unable to initialize your workspace. Please try again.');
-      }
+      P.length = 0;
       history.replaceState(null, '', '#/dashboard');
       route();
-      toast('Login successful');
     } catch (error) {
-      if (form.isConnected) errorElement.textContent = error.message;
+      if (form.isConnected) {
+        status.textContent = '';
+        errorElement.textContent = error.name === 'TimeoutError' || error instanceof TypeError
+          ? 'Unable to reach the server. Check your connection and try again.'
+          : error.message;
+      }
     } finally {
+      clearTimeout(slowRequest);
       authBusy = false;
       if (form.isConnected) { submit.disabled = toggle.disabled = false; submit.textContent = signup ? 'Create account' : 'Sign in'; }
     }
   });
 }
 
-async function initializeApp() {
-  console.log('HealthSphere initialization started');
-  if (!authToken) {
-    route();
-    return;
-  }
-
-  try {
-    authUser = await apiRequest('/api/auth/me');
-    console.log('Authentication verified:', authUser.email);
-    P.splice(0, P.length);
-    await loadPatients();
-  } catch (error) {
-    console.error('Initialization failed:', error);
-    if (error.message.toLowerCase().includes('authentication') || error.message.toLowerCase().includes('token')) {
-      authToken = '';
-      authUser = null;
-      sessionStorage.removeItem('hs_access_token');
-      toast('Your session has expired. Please login again.');
-    } else {
-      toast('Unable to load patient records.');
-    }
-  }
-  route();
-}
-
 function logout() {
   stopReadinessPolling();
   P.splice(0, P.length);
   authToken = '';
-  authUser = null;
   sessionStorage.removeItem('hs_access_token');
   history.replaceState(null, '', '#/');
   route();
@@ -1419,8 +1631,17 @@ async function route() {
   const match = location.hash.match(/^#\/patient\/([^/]+)/);
   hsShell(match || location.hash === "#/patients" ? "patients" : "dashboard");
   if (!match) {
-    if (location.hash === "#/patients") home();
-    else hsDashboard();
+    if (location.hash === '#/patients') {
+      $('#app').innerHTML = '<section class="wrap" role="status">Loading patients…</section>';
+      try {
+        await loadPatients();
+        if (currentRequest === routeRequestId) home();
+      } catch {
+        if (currentRequest !== routeRequestId) return;
+        $('#app').innerHTML = '<section class="wrap" role="alert">Unable to load patients. <button class="btn" id="retryPatients">Retry</button></section>';
+        $('#retryPatients').onclick = route;
+      }
+    } else hsDashboard();
     scrollTo(0, 0);
     return;
   }
@@ -1430,10 +1651,14 @@ async function route() {
     <div class="box" style="margin-top:24px;text-align:center;padding:40px"><p class="mut">Loading patient record...</p></div></section>`;
 
   try {
+    const reportTools = loadReportTools();
     const patient = await loadPatientDetails(patientId);
     if (currentRequest !== routeRequestId) return;
     if (!location.hash.includes(encodeURIComponent(patientId))) return;
     detail(patient);
+    reportTools.then(() => {
+      if (curr() === patient && patient.tab === 'ask' && patient.chat.length) drawChat(patient);
+    });
     scrollTo(0, 0);
   } catch (error) {
     console.error('Unable to load patient details:', error);
@@ -1456,11 +1681,6 @@ document.addEventListener('click', e => {
   const a = b.dataset.act;
   const p = curr();
 
-  if (a === 'bg') {
-    if (e.target === b) close();
-    return;
-  }
-
   ({
     close,
     logout,
@@ -1473,9 +1693,10 @@ document.addEventListener('click', e => {
 
     tab: () => {
       if (!p) return;
+      if (p.tab === b.dataset.v) return;
       p.tab = b.dataset.v;
-      detail(p);
-      $('.tab[aria-selected=true]')?.focus();
+      showPatientTab(p);
+      b.focus({preventScroll:true});
     },
 
     chip: () => { if (p) ask(p, b.dataset.q); },
@@ -1558,18 +1779,24 @@ document.addEventListener('click', e => {
           notes: null
         };
 
+        const files = [...$('#fl').files];
         const result = await apiRequest('/api/patients/', {
           method: 'POST', body: JSON.stringify(patientData)
         });
 
-        console.log('Patient created in backend:', result);
-        await loadPatients();
-        const newPatientRecord = P.find(patient => patient.id === String(result.patient.id));
+        if (!createButton.isConnected) return;
+        const patientId = result.patient.id;
+        if (files.length) {
+          createButton.textContent = 'Uploading…';
+          await uploadDocuments(patientId, files, createButton);
+        }
+        if (!createButton.isConnected) return;
         close();
-        location.hash = newPatientRecord ? '#/patient/' + newPatientRecord.id : '#/patients';
-        toast('Patient created successfully');
+        location.hash = '#/patient/' + encodeURIComponent(patientId);
+        if (!files.length) toast('Patient created successfully');
       } catch (error) {
         console.error('Patient creation failed:', error);
+        if (!createButton.isConnected) return;
         $('#nme').textContent = error.message;
         toast('Unable to create patient');
         createButton.disabled = false;
@@ -1613,6 +1840,7 @@ document.addEventListener('click', e => {
         });
 
         const updatedPatient = await loadPatientDetails(p.id);
+        if (!updatedPatient || curr() !== updatedPatient) return;
         updatedPatient.tab = 'profile';
 
         close();
@@ -1656,6 +1884,7 @@ document.addEventListener('click', e => {
           })
         });
         const updatedPatient = await loadPatientDetails(p.id);
+        if (!updatedPatient || curr() !== updatedPatient) return;
         close();
         detail(updatedPatient);
         toast('Visit note saved successfully');
@@ -1699,6 +1928,7 @@ document.addEventListener('click', e => {
           })
         });
         const updatedPatient = await loadPatientDetails(p.id);
+        if (!updatedPatient || curr() !== updatedPatient) return;
         editingNoteId = null;
         close();
         detail(updatedPatient);
@@ -1718,6 +1948,7 @@ document.addEventListener('click', e => {
       try {
         await apiRequest(`/api/patients/${encodeURIComponent(p.id)}/notes/${encodeURIComponent(noteId)}`, { method: 'DELETE' });
         const updatedPatient = await loadPatientDetails(p.id);
+        if (!updatedPatient || curr() !== updatedPatient) return;
         editingNoteId = null;
         detail(updatedPatient);
         toast('Visit note deleted successfully');
@@ -1737,46 +1968,14 @@ document.addEventListener('click', e => {
         return;
       }
 
-      const patientId = p.id;
-      if (!patientId) {
-        toast('Patient ID not found');
-        return;
-      }
-
-      b.disabled = true; b.textContent = "Uploading…";
-      const uploadToken = authToken;
-      const uploadedFiles = [];
-      const failedFiles = [];
-
-      for (const f of fs) {
-        if (authToken !== uploadToken || curr() !== p) break;
-        try {
-          const formData = new FormData();
-          formData.append('file', f);
-          const result = await apiRequest(`/api/patients/${encodeURIComponent(patientId)}/documents`, {
-            method: 'POST', body: formData
-          });
-          const doc = result.document;
-
-          uploadedFiles.push(mapBackendDocument({...doc, indexing_status: doc.indexing_status || (result.indexing_scheduled ? 'pending' : 'unknown'), can_retry: true, extraction_status: result.extraction_scheduled ? "queued" : "pending", extraction_scheduled: result.extraction_scheduled === true}));
-        } catch (error) {
-          console.error(`Upload failed: ${f.name}`, error);
-          failedFiles.push(f.name);
-        }
-      }
-
-      if (authToken !== uploadToken || curr() !== p) return;
-      p.files = p.files || [];
-      p.files.push(...uploadedFiles);
-      if (uploadedFiles.length) p.upd = 'just now';
+      b.disabled = true;
+      b.textContent = 'Uploading…';
+      const uploaded = await uploadDocuments(p.id, fs, b);
+      if (!b.isConnected || curr() !== p) return;
+      p.files.push(...uploaded);
+      if (uploaded.length) p.upd = 'just now';
       close();
       detail(p);
-
-      if (failedFiles.length === 0) {
-        toast(uploadedFiles.length + ' file(s) uploaded. Indexing status will update automatically.');
-      } else {
-        toast(uploadedFiles.length + ' uploaded, ' + failedFiles.length + ' failed. Check Console.');
-      }
     }
   }[a] || (() => {}))();
 });
@@ -1792,8 +1991,6 @@ document.addEventListener('input', e => {
 });
 
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') close();
-
   if (e.target.id === 'ta' && e.key === 'Enter' && !e.shiftKey) {
     e.preventDefault();
     $('[data-act=send]')?.click();
@@ -1801,6 +1998,7 @@ document.addEventListener('keydown', e => {
 
   const t = e.target.closest?.('.tab');
   if (t && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
+    e.preventDefault();
     const all = [...document.querySelectorAll('.tab')];
     const i = all.indexOf(t) + (e.key === 'ArrowRight' ? 1 : -1);
     all[(i + all.length) % all.length].click();
@@ -1809,7 +2007,7 @@ document.addEventListener('keydown', e => {
 
 /* ---------- Start application ---------- */
 
-initializeApp();
+route();
 
 /* Patient analytics — read-only, scoped to the active workspace. */
 async function loadAnalytics(p) {
@@ -1821,6 +2019,8 @@ async function loadAnalytics(p) {
   const active = () => p.analyticsRequest===request && host.isConnected && authToken === token && curr()?.id === p.id && p.tab === 'analytics';
   host.innerHTML = '<p class="mut">Loading health analytics…</p>';
   try {
+    await loadPatientScript('https://cdn.jsdelivr.net/npm/echarts@5.6.0/dist/echarts.min.js');
+    if (!active()) return;
     let offset = 0, rows = [];
     do {
       const result = await apiRequest(`/api/patients/${encodeURIComponent(p.id)}/analytics/observations?offset=${offset}&limit=500`);
