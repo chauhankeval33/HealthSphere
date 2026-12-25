@@ -359,8 +359,9 @@ function refreshFileUI(p) {
   }
   if (p.tab === 'ask' && $('.klist')) {
     const sources = src(p);
-    $('.side .lbl small').textContent = `${sources.length} items`;
-    $('.klist').innerHTML = sources.map(row).join('') || '<p class="mut">No files or notes yet.</p>';
+    $('.side').hidden = !sources.length;
+    $('.side summary small').textContent = sources.length;
+    $('.klist').innerHTML = sources.map(row).join('');
   }
 }
 function startReadinessPolling(p) {
@@ -523,6 +524,12 @@ function positionTabLine(tabs) {
   line.style.transform = `translateX(${active.offsetLeft}px) scaleX(${active.offsetWidth})`;
 }
 
+const wideChat = matchMedia('(min-width: 1000px)');
+wideChat.addEventListener('change', () => {
+  const sources = $('.ask .side details');
+  if (sources) sources.open = wideChat.matches;
+});
+
 function showPatientTab(p) {
   const tabs = $('.tabs');
   for (const button of tabs.querySelectorAll('.tab')) {
@@ -550,32 +557,26 @@ const row = s => `<button class="src" data-act="src" data-id="${esc(s.id)}" data
 
 function pane(p, S) {
   if (p.tab === 'analytics') return '<div id="analyticsPane" class="box" aria-live="polite">Loading health analytics…</div>';
-if (p.tab === 'ask') {
-  return `<div class="ask">
+  if (p.tab === 'ask') {
+    return `<div class="ask">
+    <aside class="side" ${S.length ? '' : 'hidden'}>
+      <details ${wideChat.matches ? 'open' : ''}>
+        <summary>Sources <small>${S.length}</small></summary>
+        <div class="klist">${S.map(row).join('')}</div>
+      </details>
+    </aside>
     <div class="chat">
       <div class="msgs" id="msgs" aria-live="polite"></div>
       <div class="inp">
         <div class="row">
-          <textarea id="ta" rows="1" placeholder="e.g. How has HbA1c changed since the last three visits?" aria-label="Ask a question about this patient"></textarea>
+          <textarea id="ta" rows="2" placeholder="Ask about this patient’s reports or visit notes…" aria-label="Ask a question about this patient"></textarea>
           <button class="send" data-act="send" aria-label="Send question">${ic.arrow}</button>
         </div>
-        <p class="fine">Check answers against the original records before making clinical decisions.</p>
+        <p class="fine">Verify answers against original records before making clinical decisions.</p>
       </div>
     </div>
-
-    <aside class="side">
-      <div class="box" style="margin:0">
-        <h3 class="lbl">Sources <small>${S.length} items</small></h3>
-        <div class="klist">${S.map(row).join('') || '<p class="mut">No files or notes yet. Add a visit note or upload a report to get started.</p>'}</div>
-        <div class="pair">
-          <button class="btn" data-act="upload">Upload files</button>
-          <button class="btn" data-act="addnote">Add note</button>
-        </div>
-      </div>
-    </aside>
   </div>`;
-}
-
+  }
 
   if (p.tab === 'visits') {
     return `<div class="tl">${p.notes.map(n => `<details>
@@ -825,7 +826,7 @@ function drawChat(p, focusLatest = false) {
   if (!p.chat.length) {
     m.innerHTML = `<div class="hero">
       <h2>Ask about ${esc(p.name.split(' ')[0])}&rsquo;s health</h2>
-      <p>Ask about reports and visit notes. Open a source to check the answer.</p>
+      <p>${p.files.length || p.notes.length ? 'Choose a question or write your own below.' : 'Upload a report or add a visit note to give the assistant context.'}</p>
       <div class="chips">
         ${CHIPS.map(c => `<button class="chip" data-act="chip" data-q="${esc(c)}">${esc(c)}</button>`).join('')}
       </div>
@@ -846,92 +847,28 @@ function drawChat(p, focusLatest = false) {
       ${renderChatAnswer(message.t, message.sources)}
       ${renderChatSources(message.sources)}
     </div>`;
-  }).join('') +
-    '<div class="chat-scroll-spacer" aria-hidden="true"></div>';
+  }).join('');
 
   const questions = m.querySelectorAll('.bub.u');
-  const latestQuestion = questions[questions.length - 1];
-  const spacer = m.querySelector('.chat-scroll-spacer');
+  const latest = questions[questions.length - 1];
+  const positionMessages = () => {
+    if (!m.isConnected || (latest && !latest.isConnected)) return;
+    if (shouldFocus && latest) {
+      // Align long answers with their question, but let short conversations end naturally.
+      const padding = parseFloat(getComputedStyle(m).paddingTop);
+      m.scrollTop = latest.offsetTop - padding;
+    } else {
+      m.scrollTop = previousScroll;
+    }
+  };
+  positionMessages();
 
-  function latestQuestionTop() {
-    if (!latestQuestion) return 0;
-
-    const paddingTop =
-      parseFloat(getComputedStyle(m).paddingTop) || 0;
-
-    return Math.max(
-      0,
-      m.scrollTop +
-      latestQuestion.getBoundingClientRect().top -
-      m.getBoundingClientRect().top -
-      m.clientTop -
-      paddingTop
-    );
-  }
-
-  function updateScrollSpace() {
-    if (!m.isConnected || !spacer.isConnected) return;
-
-    spacer.style.height = '0px';
-
-    const target = latestQuestionTop();
-    const maximumScroll = m.scrollHeight - m.clientHeight;
-
-    spacer.style.height =
-      Math.ceil(Math.max(0, target - maximumScroll)) + 'px';
-  }
-
-  updateScrollSpace();
-
-  m.scrollTop = shouldFocus
-    ? latestQuestionTop()
-    : previousScroll;
-
-  // Keep the latest question below the sticky workspace header.
-  if (focusLatest && latestQuestion) {
-    requestAnimationFrame(() => {
-      if (!m.isConnected || !latestQuestion.isConnected) return;
-
-      const header = document.querySelector('.top');
-      const tabs = document.querySelector('.tabs');
-
-      let visibleTop = header
-        ? Math.max(0, header.getBoundingClientRect().bottom)
-        : 0;
-
-      if (tabs && getComputedStyle(tabs).position === 'sticky') {
-        const tabsRect = tabs.getBoundingClientRect();
-
-        if (tabsRect.top <= visibleTop + 2) {
-          visibleTop = Math.max(visibleTop, tabsRect.bottom);
-        }
-      }
-
-      visibleTop += 12;
-
-      const questionRect = latestQuestion.getBoundingClientRect();
-
-      if (questionRect.top < visibleTop) {
-        window.scrollBy({
-          top: questionRect.top - visibleTop,
-          behavior: 'instant'
-        });
-      }
-    });
-  }
-
-  // Keep the current reading position after formula rendering.
   if (window.MathJax?.typesetPromise) {
+    const position = m.scrollTop;
     window.MathJax.typesetPromise([m])
-      .catch(error => {
-        console.warn("MathJax rendering issue:", error);
-      })
+      .catch(error => console.warn('MathJax rendering issue:', error))
       .finally(() => {
-        if (!m.isConnected || !spacer.isConnected) return;
-
-        const readingPosition = m.scrollTop;
-        updateScrollSpace();
-        m.scrollTop = readingPosition;
+        if (m.scrollTop === position) positionMessages();
       });
   }
 }
@@ -1708,6 +1645,7 @@ document.addEventListener('click', e => {
       const question = t.value;
       t.value = '';
       t.style.height = '';
+      t.focus({preventScroll:true});
       ask(p, question);
     },
 
@@ -1985,8 +1923,11 @@ document.addEventListener('click', e => {
 document.addEventListener('input', e => {
   if (e.target.id === 'q') drawList();
   if (e.target.id === 'ta') {
+    const messages = $('#msgs');
+    const atEnd = messages.scrollHeight - messages.scrollTop <= messages.clientHeight + 2;
     e.target.style.height = 'auto';
-    e.target.style.height = Math.min(e.target.scrollHeight, 140) + 'px';
+    e.target.style.height = `${e.target.scrollHeight + 2}px`;
+    if (atEnd) messages.scrollTop = messages.scrollHeight;
   }
 });
 

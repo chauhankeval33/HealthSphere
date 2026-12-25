@@ -5,23 +5,31 @@ function hsShell(active) {
   document.body.classList.toggle('hs-collapsed', !!active && hsCollapsed);
   const header = document.getElementById('hs-header');
   header.hidden = !active;
-  document.getElementById('hs-crumb').textContent = active === 'patients' ? 'Patients' : 'Dashboard';
+  const crumb = document.getElementById('hs-crumb');
+  crumb.textContent = active === 'patients' ? 'Patients' : 'Dashboard';
+  crumb.href = active === 'patients' ? '#/patients' : '#/dashboard';
   hsSyncToggle();
   nav.querySelectorAll('a').forEach(a => {
     if (a.dataset.page === active) a.setAttribute('aria-current','page');
     else a.removeAttribute('aria-current');
   });
 }
-let hsCollapsed = false;
+const compactNav = matchMedia('(max-width: 850px)');
+let hsCollapsed = compactNav.matches;
+compactNav.addEventListener('change', () => setNavCollapsed(compactNav.matches));
 function hsSyncToggle() {
   const b = document.getElementById('hs-toggle');
   b.setAttribute('aria-expanded', String(!hsCollapsed));
   b.setAttribute('aria-label', hsCollapsed ? 'Expand sidebar' : 'Collapse sidebar');
 }
-document.getElementById('hs-toggle').addEventListener('click', () => {
-  hsCollapsed = !hsCollapsed;
-  document.body.classList.toggle('hs-collapsed', hsCollapsed);
+function setNavCollapsed(collapsed) {
+  hsCollapsed = collapsed;
+  document.body.classList.toggle('hs-collapsed', collapsed && document.body.classList.contains('hs-shell'));
   hsSyncToggle();
+}
+document.getElementById('hs-toggle').addEventListener('click', () => setNavCollapsed(!hsCollapsed));
+document.querySelector('#hs-nav nav').addEventListener('click', event => {
+  if (compactNav.matches && event.target.closest('a')) setNavCollapsed(true);
 });
 const hsStatusNames = {
   completed: 'Completed', not_started: 'Not started', pending: 'Pending',
